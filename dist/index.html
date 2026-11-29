@@ -437,6 +437,8 @@ details.dn > summary{cursor:pointer;font-family:var(--fh);font-size:15px;font-we
 .ht-fb p{margin:0 0 7px;overflow-wrap:anywhere}
 .ht-fb p::before{content:"- "}
 .ht-fb .mute{color:#5b6a82}
+.fbin{border:1.5px solid var(--blue-line);background:var(--blue-bg);border-left:5px solid var(--blue);border-radius:10px;padding:8px 12px;margin:8px 0 2px;font-size:14px;color:#2b3a52}
+.fbin b{font-family:var(--fh);color:var(--blue)}
 .lastfb{border:1.5px solid var(--blue-line);background:var(--blue-bg);border-radius:11px;padding:11px 14px;margin:0 0 12px;font-size:14.5px;color:#2b3a52}
 .lastfb b{font-family:var(--fh);color:var(--blue)}
 .lastfb ul{margin:6px 0 0;padding-left:18px}
@@ -1171,6 +1173,7 @@ function vInput(){
           <input class="inp" placeholder="안건 제목" value="${esc(it.title)}" data-in="title" data-id="${it.id}" aria-label="안건 제목">
           <select data-in="type" data-id="${it.id}" aria-label="유형">${TYPES.map(s => `<option ${s===it.type?'selected':''}>${s}</option>`).join('')}</select>
           <button class="btn sm ghost" data-act="del" data-id="${it.id}">삭제</button></div>
+        ${(it.fbs || []).map(id => S.fb.find(f => f.id === id)).filter(Boolean).map(f => `<div class="fbin"><b>본부장님 코멘트</b> <span class="mute small">${esc(fmt(f.date))} 본부미팅 · ${esc(modeName(f.mode) || '확인')}${f.due ? ' · ' + esc(fmt(f.due)) + '까지' : ''}</span>${f.demo ? ' <span class="tag demo">화면 확인용 예시</span>' : ''}<div>${esc(f.text)}</div><div class="small">이 안건에 조치 내용을 적어 제출하면 본부미팅 보고에 함께 들어갑니다.</div></div>`).join('')}
         ${it.carried ? `<div class="carried">지난 주(${esc(it.from || '')}) 내용 그대로입니다. 바뀐 부분을 고쳐 주세요.</div>` : ''}
         <textarea class="one" data-in="detail" data-id="${it.id}" aria-label="${esc(it.title || '안건')} 내용" placeholder="내용을 자유롭게 적습니다">${esc([compose(it), it.detail].filter(Boolean).join('\n'))}</textarea></div>`).join('')}
     </section>`;
