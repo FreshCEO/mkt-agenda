@@ -1232,7 +1232,7 @@ function vHistory(){
 function mailDraft(type, week){
   const a = S.active;
   if (type === 'remind'){
-    const who = S.ui.chk || '', m = scopeTeams(who).filter(n => !a.subs[n]), mails = m.map(n => team(n).mail).filter(Boolean);
+    const who = S.ui.chk || '', m = scopeTeams(who).filter(n => !a.subs[n]), mails = [...new Set(m.map(n => team(n).mail).filter(Boolean))];   /* 한 사람이 두 팀을 맡으면 한 번만 */
     return {type, week:a.label, to:mails.length ? mails.join(', ') : m.join(', '), cc:S.set.ccMail || '', subject:fillTpl(S.set.rs, who), body:fillTpl(S.set.rb, who), n:m.length};
   }
   const w = week || S.view;
