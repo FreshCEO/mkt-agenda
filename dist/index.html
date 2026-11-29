@@ -1235,7 +1235,9 @@ function mailDraft(type, week){
   const a = S.active;
   if (type === 'remind'){
     const who = S.ui.chk || '', m = scopeTeams(who).filter(n => !a.subs[n]), mails = [...new Set(m.map(n => team(n).mail).filter(Boolean))];   /* 한 사람이 두 팀을 맡으면 한 번만 */
-    return {type, week:a.label, to:mails.length ? mails.join(', ') : m.join(', '), cc:S.set.ccMail || '', subject:fillTpl(S.set.rs, who), body:fillTpl(S.set.rb, who), n:m.length};
+    /* 참조: 미제출 팀의 사업부장(센터장). 실제 리마인드 메일과 같게. 주소는 설정의 사업부(org) mail */
+    const heads = [...new Set(m.map(n => orgOf(team(n).head).mail).filter(Boolean))].filter(x => !mails.includes(x));
+    return {type, week:a.label, to:mails.length ? mails.join(', ') : m.join(', '), cc:heads.join(', '), subject:fillTpl(S.set.rs, who), body:fillTpl(S.set.rb, who), n:m.length};
   }
   const w = week || S.view;
   return {type:'report', week:w, to:S.set.toMail || S.set.to, cc:S.set.ccMail || S.set.cc, subject:'[보고] ' + w + '차 본부미팅 아젠다 취합의 건', body:mailText(w)};

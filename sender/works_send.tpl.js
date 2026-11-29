@@ -1,4 +1,4 @@
-// 웍스 메일 발송: 붙여넣기 한 번 -> 본문만 14px -> 글자 단위 대조, 서명 그대로, 받는 사람 1명 확인 -> 통과할 때만 보내기
+// 웍스 메일 발송: 붙여넣기 한 번 -> 본문만 14px -> 글자 단위 대조, 서명, 굵게, 받는 사람·참조가 명단과 정확히 같은지 확인 -> 통과할 때만 보내기
 const M = __MAIL__;
 const SEND = __SEND__;
 const step = [];
@@ -35,10 +35,14 @@ if (M.sign) {
   signSwitched = st.includes(M.sign) && st.length < M.sign.length + 40;
 }
 const signBefore = await body.evaluate(b => { const s = b.querySelector('[data-workseditor=sign-content]'); return s ? s.textContent : null; });
-const toBox = pw.getByRole('combobox', { name: '받는사람' });
-await toBox.click(); await toBox.fill(M.to); await toBox.press('Enter');
-// M.cc: 참조 한 곳 (있을 때만)
-if (M.cc) { const ccBox = pw.getByRole('combobox', { name: '참조' }); await ccBox.click(); await ccBox.fill(M.cc); await ccBox.press('Enter'); await sleep(500); }
+// 받는 사람, 참조: 쉼표로 여러 주소. 주소마다 하나씩 넣는다
+const listOf = s => [...new Set(String(s || '').split(',').map(x => x.trim()).filter(Boolean))];
+const TO = listOf(M.to), CC = listOf(M.cc);
+if (!TO.length || [...TO, ...CC].some(a => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a))) throw new Error('받는 사람 주소 형식 오류');
+const fillBox = async (name, list) => { const box = pw.getByRole('combobox', { name }); for (const a of list) { await box.click(); await box.fill(a); await box.press('Enter'); await sleep(300); } };
+await fillBox('받는사람', TO);
+if (CC.length) await fillBox('참조', CC);
+await sleep(500);
 await pw.getByRole('textbox', { name: '제목' }).fill(M.subject);
 await body.click({ position: { x: 5, y: 5 } }); await pw.keyboard.press('Control+Home');
 const handled = await body.evaluate((b, text) => { const dt = new DataTransfer(); dt.setData('text/plain', text); const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }); const n = b.ownerDocument.getSelection().anchorNode; (n && n.nodeType === 3 ? n.parentElement : (n || b)).dispatchEvent(ev); return ev.defaultPrevented; }, M.text);
@@ -65,15 +69,23 @@ let diff = -1; for (let i = 0; i < Math.max(got.length, exp.length); i++) if (go
 const snap = await snapshot(pw, { interactive: true });
 const chips = (snap.tree.match(/link "수정"/g) || []).length;
 const subjOK = (await pw.getByRole('textbox', { name: '제목' }).inputValue()) === M.subject;
-const toOK = snap.tree.includes('text: "' + M.to + '"');
-const checks = { 붙여넣기처리: handled, 본문일치: diff < 0, 본문줄: got.length + '/' + exp.length, 서명그대로: r.signText === signBefore, 글자크기14: r.sizes && r.sizes.length === 1 && r.sizes[0] === '14px', 글꼴: r.fonts, 받는사람1명: chips === (M.cc ? 2 : 1) && toOK && (!M.cc || snap.tree.includes('text: "' + M.cc + '"')), 제목일치: subjOK, 보내는주소: fromNow, 보내는이름: nameNow, 보내는주소일치: !M.from || fromNow === M.from, 굵게: boldIdx.length + '줄', 굵게확인: weights.bold.every(x => x >= 600) && weights.others === 0 };
+// 칩 글자: 개인은 '주소', 그룹은 '주소 인원수'(예: etc_1@... 23)로 보인다
+const allIn = [...TO, ...CC].every(a => snap.tree.includes('text: "' + a + '"') || snap.tree.includes('text: "' + a + ' '));
+const checks = { 붙여넣기처리: handled, 본문일치: diff < 0, 본문줄: got.length + '/' + exp.length, 서명그대로: r.signText === signBefore, 글자크기14: r.sizes && r.sizes.length === 1 && r.sizes[0] === '14px', 글꼴: r.fonts, 받는사람확인: chips === TO.length + CC.length && allIn, 받는사람수: TO.length + '+' + CC.length + '/' + chips, 제목일치: subjOK, 보내는주소: fromNow, 보내는이름: nameNow, 보내는주소일치: !M.from || fromNow === M.from, 굵게: boldIdx.length + '줄', 굵게확인: weights.bold.every(x => x >= 600) && weights.others === 0 };
 console.log(JSON.stringify(checks));
 if (diff >= 0) console.log('첫 차이 줄', diff, JSON.stringify(String(got[diff]).slice(0, 50)), '/', JSON.stringify(String(exp[diff]).slice(0, 50)));
 checks.서명바꿈 = signSwitched;
 console.log(JSON.stringify({ 서명: M.sign || '(기본)', 서명바꿈: signSwitched, 서명내용: String(r.signText || '').replace(/\s+/g, ' ').trim().slice(0, 40) }));
-const pass = handled && diff < 0 && checks.서명그대로 && checks.글자크기14 && checks.받는사람1명 && subjOK && checks.보내는주소일치 && checks.굵게확인 && signSwitched;
+const pass = handled && diff < 0 && checks.서명그대로 && checks.글자크기14 && checks.받는사람확인 && subjOK && checks.보내는주소일치 && checks.굵게확인 && signSwitched;
 // 보내지 않을 때는 채운 메일쓰기 창을 묻지 않고 바로 닫는다 (남겨 두지 않는다)
-const discard = async () => { pw.on('dialog', d => d.dismiss()); try { await pw.close(); } catch (e) {} await sleep(2500); console.log('메일쓰기 창 닫음(보내지 않음), 남은 창', (await listBrowserTabs()).filter(t => /write\/popup/.test(t.url || '')).length); };
+// 받는 사람 칩을 먼저 모두 지워 혹시 창이 남아도 아무에게도 갈 수 없게 한 뒤 닫고, 닫혔는지 최대 10초 확인
+const discard = async () => {
+  pw.on('dialog', d => d.dismiss());
+  for (let k = 0; k < 80; k++) { const del = pw.getByRole('link', { name: '삭제', exact: true }); if (!(await del.count())) break; try { await del.first().click(); } catch (e) { break; } await sleep(120); }
+  try { await pw.evaluate(() => window.close()); } catch (e) {}
+  let left = 1; for (let k = 0; k < 10 && left; k++) { await sleep(1000); left = (await listBrowserTabs()).filter(t => /write\/popup/.test(t.url || '')).length; }
+  console.log('메일쓰기 창 닫음(보내지 않음, 받는 사람 지움), 남은 창', left);
+};
 if (!pass) { console.log('확인 실패: 보내지 않음'); await discard(); }
 else if (!SEND) { console.log('확인 통과 (보내지 않는 시험 실행)'); await discard(); }
 else {

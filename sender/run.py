@@ -10,7 +10,9 @@
   4. 보낸 결과는 화면의 '메일 발송, 예약 이력'과 활동 기록(서버)에, 그리고 내 PC의 sender/ledger.real.json에 남긴다.
 
 안전장치
-  - mode는 test만 지원한다. test는 받는 사람을 test_to 한 곳으로 바꾸고 제목 앞에 [시험]을 붙인다. live는 염팀장님이 직접 바꾼다(지금은 막혀 있음).
+  - mode test: 받는 사람을 test_to 한 곳으로 바꾸고 제목 앞에 [시험]을 붙인다.
+  - mode live: 실제 명단(받는 사람 여러 명 + 참조)으로 보낸다. live로 바꾸는 것은 염팀장님이 secrets/sender.json에서 직접 한다.
+  - --rehearse: 실제 명단으로 메일쓰기 창을 채워 확인만 하고 절대 보내지 않는다(전환 전 리허설).
   - 같은 주차·같은 메일은 서버 이력과 내 PC 장부 둘 다 확인해 한 번만 보낸다. 하루 최대 cap_per_day 통.
   - 시각을 놓친 메일(PC가 꺼져 있었음)은 보내지 않고 '놓침'으로 기록한다.
 
@@ -100,9 +102,13 @@ async def main():
 async def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry', action='store_true'); ap.add_argument('--now'); ap.add_argument('--page')
+    ap.add_argument('--rehearse', action='store_true', help='실제 명단으로 메일쓰기 창을 채우고 확인만 한다(절대 보내지 않음)')
     A = ap.parse_args()
-    if CONF.get('mode') != 'test':
-        say('멈춤: mode가 test가 아닙니다. live 발송은 아직 지원하지 않습니다.'); return 2
+    mode = CONF.get('mode')
+    if mode not in ('test', 'live'):
+        say('멈춤: mode는 test 또는 live여야 합니다.'); return 2
+    LIVE = mode == 'live'   # live는 염팀장님이 secrets/sender.json에서 직접 바꾼다
+    if LIVE: say('실제 발송 모드(live)')
     now = dtm.datetime.fromisoformat(A.now) if A.now else dtm.datetime.now()
     page = (ROOT / A.page).resolve().as_uri() if A.page else CONF['page']
     L = ledger(); today = now.strftime('%Y-%m-%d'); sent_today = L['days'].get(today, 0)
@@ -130,16 +136,18 @@ async def _main():
             at = dtm.datetime.fromisoformat(c['at'])
             late = (now - at).total_seconds() / 60
             tag = f"{c['week']} {c['name']} (예정 {c['at'][5:16].replace('T', ' ')})"
-            if not c['resv']: say('건너뜀(예약 안 됨):', tag); continue
-            if late < 0: say('아직 시각 전:', tag); continue
-            if c['done'] or key in L['sent']: say('이미 보냄:', tag); continue
-            if L['sent'].get(key + '|uncertain') or L['sent'].get(key + '|pending'):
+            if A.rehearse: say('리허설(예약·시각과 상관없이 확인만):', tag)
+            elif not c['resv']: say('건너뜀(예약 안 됨):', tag); continue
+            elif late < 0: say('아직 시각 전:', tag); continue
+            elif c['done'] or key in L['sent']: say('이미 보냄:', tag); continue
+            if A.rehearse: pass
+            elif L['sent'].get(key + '|uncertain') or L['sent'].get(key + '|pending'):
                 say('건너뜀(지난번 결과를 모름, 사람 확인 필요):', tag)
                 if not L['sent'].get(key + '|uncertain'):
                     L['sent'][key + '|uncertain'] = now.isoformat(timespec='minutes'); save_ledger(L)
                     await note('자동 발송 결과 확인 필요: ' + c['name'] + '. 지난 실행이 중간에 끝났습니다. 받은 메일함을 확인해 주세요. 다시 보내지 않습니다.')
                 continue
-            if late > CONF.get('late_limit_min', 180):
+            if not A.rehearse and late > CONF.get('late_limit_min', 180):
                 if L['sent'].get(key + '|missed'): continue
                 say('놓침(시각이 너무 지남, 보내지 않음):', tag)
                 if not A.dry:
@@ -147,11 +155,25 @@ async def _main():
                     await note('자동 발송 놓침: ' + c['name'] + ' (PC가 꺼져 있었거나 실행이 늦음). 필요하면 직접 보내 주세요.')
                 continue
             if c['none']: say('보낼 대상 없음(모두 제출):', tag); continue
-            if sent_today >= CONF.get('cap_per_day', 4): say('멈춤: 오늘 발송 상한', sent_today); rc = 1; break
-            subject = '[시험] ' + c['subject']
-            text = '[시험 발송] 실제 받는 사람: ' + (c['to'] or '-') + ' / 참조: ' + (c['cc'] or '-') + '\n\n' + c['body']
-            M = {'to': CONF['test_to'], 'from': CONF['from'], 'subject': subject, 'text': text, 'bold': '■', 'sign': '본부미팅알람'}
-            say('보낼 것:', tag, '| 고친 초안' if c['edited'] else '| 자동 초안', '| 받는 사람(시험) 1곳')
+            if not A.rehearse and sent_today >= CONF.get('cap_per_day', 4): say('멈춤: 오늘 발송 상한', sent_today); rc = 1; break
+            real_to = [x.strip() for x in (c['to'] or '').split(',') if x.strip()]
+            real_cc = [x.strip() for x in (c['cc'] or '').split(',') if x.strip()]
+            bad = [x for x in real_to + real_cc if '@' not in x]
+            if LIVE or A.rehearse:
+                if not real_to or bad:
+                    say('보내지 않음(주소 없음 또는 이름만 있음):', tag, bad[:5]); rc = 1
+                    if LIVE and not A.dry: await note('자동 발송 멈춤: ' + c['name'] + ' 받는 사람에 메일 주소가 아닌 항목이 있습니다(' + ', '.join(bad[:3]) + '). 설정에서 주소를 확인해 주세요.')
+                    continue
+                M = {'to': ', '.join(real_to), 'cc': ', '.join(real_cc), 'from': CONF['from'], 'subject': c['subject'], 'text': c['body'], 'bold': '■', 'sign': '본부미팅알람'}
+            else:
+                subject = '[시험] ' + c['subject']
+                text = '[시험 발송] 실제 받는 사람: ' + (c['to'] or '-') + ' / 참조: ' + (c['cc'] or '-') + '\n\n' + c['body']
+                M = {'to': CONF['test_to'], 'from': CONF['from'], 'subject': subject, 'text': text, 'bold': '■', 'sign': '본부미팅알람'}
+            say('보낼 것:', tag, '| 고친 초안' if c['edited'] else '| 자동 초안', '| 받는 사람 %d명, 참조 %d' % (len(real_to), len(real_cc)) if (LIVE or A.rehearse) else '| 받는 사람(시험) 1곳')
+            if A.rehearse:
+                out = run_aside(M, False)
+                print('\n'.join(l for l in out.splitlines() if l.startswith('{') or '확인' in l or '차이' in l or '닫음' in l))
+                continue
             if A.dry: continue
             # 보내기 전에 '진행 중'을 먼저 적는다. 실행이 중간에 죽어도 다음 실행이 다시 보내지 않게
             L['sent'][key + '|pending'] = now.isoformat(timespec='minutes'); save_ledger(L)
@@ -163,8 +185,12 @@ async def _main():
             if ok:
                 L['sent'][key] = now.isoformat(timespec='minutes'); L['days'][today] = sent_today = sent_today + 1; save_ledger(L)
                 say('보냄:', tag)
-                rec = {'type': c['type'], 'week': c['week'], 'how': '자동 발송(시험), 실제 받는 사람 대신 시험 주소', 'to': c['to']}
-                await note('자동 발송(시험): ' + c['name'] + ' → 시험 주소 1곳', rec)
+                if LIVE:
+                    rec = {'type': c['type'], 'week': c['week'], 'how': '자동 발송, 받는 사람 %d명 참조 %d' % (len(real_to), len(real_cc)), 'to': c['to']}
+                    await note('자동 발송: ' + c['name'] + ' → 받는 사람 %d명' % len(real_to), rec)
+                else:
+                    rec = {'type': c['type'], 'week': c['week'], 'how': '자동 발송(시험), 실제 받는 사람 대신 시험 주소', 'to': c['to']}
+                    await note('자동 발송(시험): ' + c['name'] + ' → 시험 주소 1곳', rec)
                 # 서버에 이력이 실제로 남았는지 확인 (충돌로 빠졌으면 한 번 더)
                 if not await pg.evaluate("([w, t]) => (S.sent || []).some(x => x.week === w && x.type === t && /자동 발송/.test(x.how || ''))", [c['week'], c['type']]):
                     say('주의: 발송 이력이 서버에서 빠져 다시 적음'); await note('자동 발송 이력 다시 기록: ' + c['name'], rec)
