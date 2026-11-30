@@ -437,6 +437,8 @@ details.dn > summary{cursor:pointer;font-family:var(--fh);font-size:15px;font-we
 .ht-fb .mute{color:#5b6a82}
 .fbin{border:1.5px solid var(--blue-line);background:var(--blue-bg);border-left:5px solid var(--blue);border-radius:10px;padding:8px 12px;margin:8px 0 2px;font-size:14px;color:#2b3a52}
 .fbin b{font-family:var(--fh);color:var(--blue)}
+.demobar{background:#a3271c;color:#fff;text-align:center;padding:9px 16px;font-size:15px;line-height:1.5}
+.demobar b{font-weight:800}
 .lastfb{border:1.5px solid var(--blue-line);background:var(--blue-bg);border-radius:11px;padding:11px 14px;margin:0 0 12px;font-size:14.5px;color:#2b3a52}
 .lastfb b{font-family:var(--fh);color:var(--blue)}
 .lastfb ul{margin:6px 0 0;padding-left:18px}
@@ -1314,7 +1316,9 @@ function render(){
   if (!views[S.tab] || (S.tab === 'settings' && !canManage())) S.tab = nowTab();
   const isPh = PH.some(p => p.id === S.tab);
   const top = !isPh ? '' : (R.on && isLead()) ? vLeadBar() : vWeek();
-  document.getElementById('app').innerHTML = vTop() + `<main class="wrap ${isPh ? '' : 'util'}">${top}<div class="sheet">${views[S.tab]()}</div></main>` + (S.ui.paper ? vPaper() : '');
+  /* 구글 시트에 연결되지 않은 화면(키 없이 연 주소)은 예시 데이터라는 것을 분명히 알린다 */
+  const demoBar = R.on ? '' : `<div class="demobar" role="note"><b>예시 화면입니다.</b> 실제 본부 데이터가 아니며, 여기에 쓴 내용은 저장·제출되지 않습니다. <b>메일로 받은 취합링크</b>로 열어 주세요.</div>`;
+  document.getElementById('app').innerHTML = vTop() + demoBar + `<main class="wrap ${isPh ? '' : 'util'}">${top}<div class="sheet">${views[S.tab]()}</div></main>` + (S.ui.paper ? vPaper() : '');
   if (R.on) srvState(R.state);
   save();
 }
