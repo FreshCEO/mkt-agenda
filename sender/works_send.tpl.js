@@ -45,15 +45,19 @@ if (CC.length) await fillBox('참조', CC);
 await sleep(500);
 await pw.getByRole('textbox', { name: '제목' }).fill(M.subject);
 await body.click({ position: { x: 5, y: 5 } }); await pw.keyboard.press('Control+Home');
-const handled = await body.evaluate((b, text) => { const dt = new DataTransfer(); dt.setData('text/plain', text); const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }); const n = b.ownerDocument.getSelection().anchorNode; (n && n.nodeType === 3 ? n.parentElement : (n || b)).dispatchEvent(ev); return ev.defaultPrevented; }, M.text);
+// M.html이 있으면 디자인 보고서(HTML)를 붙여넣는다(글자 크기·굵게는 보고서 안에 이미 들어 있음)
+const HTML = M.html || '';
+const handled = await body.evaluate((b, [text, html]) => { const dt = new DataTransfer(); if (html) dt.setData('text/html', html); dt.setData('text/plain', text); const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }); const n = b.ownerDocument.getSelection().anchorNode; (n && n.nodeType === 3 ? n.parentElement : (n || b)).dispatchEvent(ev); return ev.defaultPrevented; }, [M.text, HTML]);
 await sleep(800);
 // 본문 줄만 선택해서 14px
+if (!HTML) {
 await body.evaluate(b => { const s = b.querySelector('[data-workseditor=sign-content]'); const kids = [...s.parentElement.children]; const si = kids.indexOf(s); let last = si - 1; while (last > 0 && !kids[last].textContent.trim()) last--; const r = b.ownerDocument.createRange(); r.setStartBefore(kids[0].firstChild || kids[0]); r.setEndAfter(kids[last].lastChild || kids[last]); const sel = b.ownerDocument.getSelection(); sel.removeAllRanges(); sel.addRange(r); });
 await pw.getByRole('button', { name: /^크기/ }).click();
 await pw.getByRole('link', { name: '가나다(14px)', exact: true }).click();
 await sleep(500);
+}
 // M.bold(예: '■')로 시작하는 줄만 하나씩 선택해서 굵게 (편집기 단축키 Ctrl+B)
-const BOLD = M.bold || '';
+const BOLD = HTML ? '' : (M.bold || '');
 const boldIdx = BOLD ? await body.evaluate((b, p) => { const s = b.querySelector('[data-workseditor=sign-content]'); const kids = [...s.parentElement.children]; return kids.slice(0, kids.indexOf(s)).map((k, i) => k.textContent.replace(/[ \s]+/g, ' ').trim().startsWith(p) ? i : -1).filter(i => i >= 0); }, BOLD) : [];
 for (const i of boldIdx) {
   await body.evaluate((b, i) => { const s = b.querySelector('[data-workseditor=sign-content]'); const k = [...s.parentElement.children][i]; const r = b.ownerDocument.createRange(); r.selectNodeContents(k); const sel = b.ownerDocument.getSelection(); sel.removeAllRanges(); sel.addRange(r); }, i);
@@ -66,17 +70,24 @@ const r = await body.evaluate(b => { const sign = b.querySelector('[data-worksed
 const clean = a => { a = a.map(x => x.replace(/ /g, ' ').replace(/​/g, '').replace(/\s+$/, '')); while (a.length && !a[a.length - 1]) a.pop(); while (a.length && !a[0]) a.shift(); return a; };
 const got = clean(r.lines || []), exp = clean(M.text.split('\n'));
 let diff = -1; for (let i = 0; i < Math.max(got.length, exp.length); i++) if (got[i] !== exp[i]) { diff = i; break; }
+// HTML 모드: 표 안 줄바꿈은 편집기마다 달라 공백을 뺀 글자 전체로 한 글자씩 대조하고, 보고서 머리(남색 배경)가 살아 있는지 본다
+let html = null;
+if (HTML) {
+  html = await body.evaluate((b, h) => { const sign = b.querySelector('[data-workseditor=sign-content]'); const kids = [...sign.parentElement.children]; const g = kids.slice(0, kids.indexOf(sign)).map(k => k.textContent).join('').replace(/[\s ​]+/g, ''); const d = b.ownerDocument.createElement('div'); d.innerHTML = h; const e = d.textContent.replace(/[\s ​]+/g, ''); let i = 0; while (i < g.length && g[i] === e[i]) i++; const navy = [...b.querySelectorAll('table')].some(t => getComputedStyle(t).backgroundColor === 'rgb(31, 58, 95)'); return { same: g === e, at: i, len: g.length + '/' + e.length, got: g.slice(i, i + 20), exp: e.slice(i, i + 20), navy, styled: b.querySelectorAll('[style]').length }; }, HTML);
+  diff = html.same ? -1 : html.at;
+  got.length = 0; got.push(html.got); exp.length = 0; exp.push(html.exp);
+}
 const snap = await snapshot(pw, { interactive: true });
 const chips = (snap.tree.match(/link "수정"/g) || []).length;
 const subjOK = (await pw.getByRole('textbox', { name: '제목' }).inputValue()) === M.subject;
 // 칩 글자: 개인은 '주소', 그룹은 '주소 인원수'(예: etc_1@... 23)로 보인다
 const allIn = [...TO, ...CC].every(a => snap.tree.includes('text: "' + a + '"') || snap.tree.includes('text: "' + a + ' '));
-const checks = { 붙여넣기처리: handled, 본문일치: diff < 0, 본문줄: got.length + '/' + exp.length, 서명그대로: r.signText === signBefore, 글자크기14: r.sizes && r.sizes.length === 1 && r.sizes[0] === '14px', 글꼴: r.fonts, 받는사람확인: chips === TO.length + CC.length && allIn, 받는사람수: TO.length + '+' + CC.length + '/' + chips, 제목일치: subjOK, 보내는주소: fromNow, 보내는이름: nameNow, 보내는주소일치: !M.from || fromNow === M.from, 굵게: boldIdx.length + '줄', 굵게확인: weights.bold.every(x => x >= 600) && weights.others === 0 };
+const checks = { 붙여넣기처리: handled, 본문일치: diff < 0, 본문줄: got.length + '/' + exp.length, 서명그대로: r.signText === signBefore, 글자크기14: r.sizes && r.sizes.length === 1 && r.sizes[0] === '14px', 글꼴: r.fonts, 받는사람확인: chips === TO.length + CC.length && allIn, 받는사람수: TO.length + '+' + CC.length + '/' + chips, 제목일치: subjOK, 보내는주소: fromNow, 보내는이름: nameNow, 보내는주소일치: !M.from || fromNow === M.from, 굵게: boldIdx.length + '줄', 굵게확인: weights.bold.every(x => x >= 600) && weights.others === 0, 보고서모양: HTML ? html.navy + ', 모양 지정 ' + html.styled + '곳, 글자 ' + html.len : '-' };
 console.log(JSON.stringify(checks));
-if (diff >= 0) console.log('첫 차이 줄', diff, JSON.stringify(String(got[diff]).slice(0, 50)), '/', JSON.stringify(String(exp[diff]).slice(0, 50)));
+if (diff >= 0) console.log(HTML ? '첫 차이 글자' : '첫 차이 줄', diff, JSON.stringify(String(HTML ? got[0] : got[diff]).slice(0, 50)), '/', JSON.stringify(String(HTML ? exp[0] : exp[diff]).slice(0, 50)));
 checks.서명바꿈 = signSwitched;
 console.log(JSON.stringify({ 서명: M.sign || '(기본)', 서명바꿈: signSwitched, 서명내용: String(r.signText || '').replace(/\s+/g, ' ').trim().slice(0, 40) }));
-const pass = handled && diff < 0 && checks.서명그대로 && checks.글자크기14 && checks.받는사람확인 && subjOK && checks.보내는주소일치 && checks.굵게확인 && signSwitched;
+const pass = handled && diff < 0 && checks.서명그대로 && (HTML ? html.navy : checks.글자크기14) && checks.받는사람확인 && subjOK && checks.보내는주소일치 && (HTML || checks.굵게확인) && signSwitched;
 // 보내지 않을 때는 채운 메일쓰기 창을 묻지 않고 바로 닫는다 (남겨 두지 않는다)
 // 받는 사람 칩을 먼저 모두 지워 혹시 창이 남아도 아무에게도 갈 수 없게 한 뒤 닫고, 닫혔는지 최대 10초 확인
 const discard = async () => {

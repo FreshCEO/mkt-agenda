@@ -45,6 +45,9 @@ def ledger():
     except Exception: return {'sent': {}, 'days': {}}
 
 
+def esc_html(s): return str(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
 def save_ledger(L): LEDGER.write_text(json.dumps(L, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
@@ -57,7 +60,9 @@ PICK = """(now) => {
     S.ui.chk = '';
     const m = mailOf(q.id);
     const none = q.kind === 'remind' && !scopeTeams('').some(n => !a.subs[n]);
-    out.push({type: q.id, name: MAILS[q.id], week: a.label, at, resv: !!(a.resv || {})[q.id], done, none, subject: m.subject, body: m.body, to: m.to, cc: m.cc || '', edited: !!m.dirty, bold: q.kind === 'report' || q.kind === 'final'});
+    /* 1차·최종 공유는 디자인 보고서(HTML)로. 본문 글을 직접 고쳤으면 고친 글 그대로 보낸다 */
+    const html = (q.kind === 'report' || q.kind === 'final') && !(m.dirty && m.body !== (m.base || {}).body) ? reportMail(a.label, q.kind === 'final') : '';
+    out.push({type: q.id, name: MAILS[q.id], week: a.label, at, resv: !!(a.resv || {})[q.id], done, none, subject: m.subject, body: m.body, html, to: m.to, cc: m.cc || '', edited: !!m.dirty, bold: q.kind === 'report' || q.kind === 'final'});
   });
   return out;
 }"""
@@ -101,6 +106,7 @@ async def main():
 async def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dry', action='store_true'); ap.add_argument('--now'); ap.add_argument('--page')
+    ap.add_argument('--only', help='이 메일만(쉼표로, 예: rep1,final)')
     ap.add_argument('--rehearse', action='store_true', help='실제 명단으로 메일쓰기 창을 채우고 확인만 한다(절대 보내지 않음)')
     A = ap.parse_args()
     mode = CONF.get('mode')
@@ -130,6 +136,7 @@ async def _main():
             except Exception: say('주의: 기록을 서버에 저장하지 못함', await pg.evaluate('R.err'))
 
         rc = 0
+        if A.only: cands = [c for c in cands if c['type'] in A.only.split(',')]
         for c in cands:
             key = c['week'] + '|' + c['type']
             at = dtm.datetime.fromisoformat(c['at'])
@@ -163,11 +170,12 @@ async def _main():
                     say('보내지 않음(주소 없음 또는 이름만 있음):', tag, bad[:5]); rc = 1
                     if LIVE and not A.dry: await note('자동 발송 멈춤: ' + c['name'] + ' 받는 사람에 메일 주소가 아닌 항목이 있습니다(' + ', '.join(bad[:3]) + '). 설정에서 주소를 확인해 주세요.')
                     continue
-                M = {'to': ', '.join(real_to), 'cc': ', '.join(real_cc), 'from': CONF['from'], 'subject': c['subject'], 'text': c['body'], 'bold': '■', 'sign': '본부미팅알람'}
+                M = {'to': ', '.join(real_to), 'cc': ', '.join(real_cc), 'from': CONF['from'], 'subject': c['subject'], 'text': c['body'], 'html': c['html'], 'bold': '■', 'sign': '본부미팅알람'}
             else:
                 subject = '[시험] ' + c['subject']
                 text = '[시험 발송] 실제 받는 사람: ' + (c['to'] or '-') + ' / 참조: ' + (c['cc'] or '-') + '\n\n' + c['body']
-                M = {'to': CONF['test_to'], 'from': CONF['from'], 'subject': subject, 'text': text, 'bold': '■', 'sign': '본부미팅알람'}
+                html = ('<div style="font-size:13px;color:#b3261e;margin-bottom:10px">[시험 발송] 실제 받는 사람: ' + esc_html(c['to'] or '-') + ' / 참조: ' + esc_html(c['cc'] or '-') + '</div>' + c['html']) if c['html'] else ''
+                M = {'to': CONF['test_to'], 'from': CONF['from'], 'subject': subject, 'text': text, 'html': html, 'bold': '■', 'sign': '본부미팅알람'}
             say('보낼 것:', tag, '| 고친 초안' if c['edited'] else '| 자동 초안', '| 받는 사람 %d명, 참조 %d' % (len(real_to), len(real_cc)) if (LIVE or A.rehearse) else '| 받는 사람(시험) 1곳')
             if A.rehearse:
                 out = run_aside(M, False)

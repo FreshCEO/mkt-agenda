@@ -465,6 +465,8 @@ details.dn > summary{cursor:pointer;font-family:var(--fh);font-size:15px;font-we
 const D = /*__DATA__*/null;
 /* 실명, 내부 링크, 예시 문구는 화면 코드에 두지 않고 데이터의 conf에서 읽는다 */
 const CONF = (D && D.conf) || {};
+/* 본부 이름: 공개 화면 파일에는 예시 이름만 있고, 실제 이름은 서버 설정(S.set.unit)에 둔다 */
+const unitName = () => (typeof S !== 'undefined' && S && S.set && S.set.unit) || CONF.unit || '';
 const LS = 'hq-agenda-test-v41';
 const TYPES = ['보고','자문 요청','의사결정 필요','이슈'];
 const KINDS = ['지시','확인 요청','전달'];
@@ -845,7 +847,7 @@ function vTop(){
   const isPh = PH.some(p => p.id === S.tab), tabs = [['now','이번 주'], ['history','히스토리']];
   if (canManage()) tabs.push(['settings','설정']);
   return `<header class="top"><div class="top-in">
-    <div class="brand">본부의제 <em>보드</em><small>${esc(CONF.unit || '')} 주간 아젠다 (테스트 v4.1)</small></div>
+    <div class="brand">본부의제 <em>보드</em><small>${esc(unitName())} 주간 아젠다 (테스트 v4.1)</small></div>
     <nav class="tabs" role="tablist" aria-label="메뉴">${tabs.map(([k,n]) => `<button class="tab" role="tab" aria-selected="${k === 'now' ? isPh : S.tab === k}" data-act="${k === 'now' ? 'now' : 'tab'}" data-k="${k}">${n}</button>`).join('')}</nav>
     <div class="who"><span>보는 사람</span>
       <select data-ch="role" aria-label="보는 사람" ${R.role === 'input' ? 'disabled' : ''}>
@@ -1091,6 +1093,14 @@ function vPaper(){
  * 메일에도 그대로 들어가도록 모든 모양을 태그 안 style로 쓴다(외부 CSS 없음). A4 세로 한 장 폭(760px) 기준 */
 const RC = {ink:'#1d2433', sub:'#5b6474', line:'#e3e6ec', navy:'#1f3a5f', soft:'#f5f7fa', cvo:'#3d3a35', kpi:'#d98b3a', core:'#c9a227', hr:'#a8705a', red:'#b3261e', blue:'#1f5fbf'};
 const TYPE_COLOR = {'의사결정 필요':'#b3261e', '이슈':'#c25a00', '자문 요청':'#1f5fbf'};
+/* 1차·최종 공유 메일 본문(HTML): 인사말 + 보드 링크 + 디자인 보고서. 메일을 그대로 인쇄해도 보고서 모양이 나온다 */
+function reportMail(label, fin){
+  const intro = mailText(label, fin).split('[취합링크]')[0].replace(/\n{2,}/g, '\n\n').trim(), link = S.set.link || '';
+  const F = "font-family:'맑은 고딕','Malgun Gothic',sans-serif;";
+  return `<div style="${F}font-size:14px;color:${RC.ink};line-height:1.7">${intro.split('\n').map(l => l.trim() ? '<div>' + esc(l) + '</div>' : '<div><br></div>').join('')}
+    ${link ? `<div style="margin-top:10px">본부의제 보드: <a href="${esc(link)}" style="color:${RC.blue}">${esc(link)}</a></div>` : ''}
+    <div style="margin:2px 0 14px;font-size:12.5px;color:${RC.sub}">아래 보고서는 메일 그대로 인쇄하시거나, 보드의 [보고서 보기]에서 A4로 출력하실 수 있습니다.</div></div>` + reportHtml(label, fin);
+}
 function reportHtml(label, fin){
   const all = itemsOf(label), ed = S.edits[label] || {}, ms = missOf(label), act = label === S.active.label;
   const w = S.weeks.find(x => x.label === label), meet = act ? S.active.meeting : (w || {}).meeting;
@@ -1108,7 +1118,7 @@ function reportHtml(label, fin){
   const card = (n, l, c) => `<td style="width:25%;padding:0 4px"><div style="border:1px solid ${RC.line};border-radius:8px;padding:10px 8px;text-align:center;background:#fff"><div style="font-size:21px;font-weight:800;color:${c || RC.ink}">${n}</div><div style="font-size:11.5px;color:${RC.sub}">${l}</div></div></td>`;
   let h = `<div style="${F}max-width:760px;color:${RC.ink};font-size:14px">
     <table width="100%" cellspacing="0" cellpadding="0" style="background:${RC.navy};border-radius:10px 10px 0 0"><tr><td style="padding:18px 22px;color:#fff">
-      <div style="font-size:12px;letter-spacing:.06em;opacity:.85">${esc(CONF.unit || '본부')} 주간 본부미팅 아젠다 · ${fin ? '최종본' : '1차 취합본'}</div>
+      <div style="font-size:12px;letter-spacing:.06em;opacity:.85">${esc(unitName() || '본부')} 주간 본부미팅 아젠다 · ${fin ? '최종본' : '1차 취합본'}</div>
       <div style="font-size:23px;font-weight:800;margin-top:3px">${esc(label)}차 본부미팅 아젠다</div>
       <div style="font-size:12.5px;opacity:.9;margin-top:3px">본부미팅 ${esc(fmt(meet))}${act ? ' · ' + esc(stamp()) + ' 기준' : ''}</div></td></tr></table>
     <div style="background:${RC.soft};padding:12px 10px 14px;border:1px solid ${RC.line};border-top:0"><table width="100%" cellspacing="0" cellpadding="0"><tr>
@@ -1336,7 +1346,7 @@ function mailDraft(type, week){
     return {type, week:a.label, to:mails.length ? mails.join(', ') : m.join(', '), cc:headMails(m, mails).join(', '), subject, body:fillTpl(S.set.rb, who), n:m.length};
   }
   const w = week || S.view, fin = kind === 'final';
-  return {type, week:w, to:S.set.toMail || S.set.to, cc:S.set.ccMail || S.set.cc, subject:'[보고] ' + w + '차 본부미팅 아젠다 ' + (fin ? '최종 완료 공유의 건' : '1차 취합 완료 공유의 건'), body:mailText(w, fin)};
+  return {type, week:w, to:S.set.toMail || S.set.to, cc:S.set.ccMail || S.set.cc, subject:'[보고] ' + w + '차 본부미팅 아젠다 ' + (fin ? '최종 완료 공유의 건' : '1차 취합 완료 공유의 건'), body:mailText(w, fin), html:reportMail(w, fin)};
 }
 const mailOf = type => { const d = (S.md || {})[type]; return d && d.dirty && d.week === S.active.label ? d : mailDraft(type, S.active.label); };
 function vMailBox(type, defOpen){
@@ -1621,7 +1631,7 @@ document.addEventListener('input', e => {
   else if (d.in === 'tr'){ S.ui.tr = el.value; }
   else if (d.in === 'q'){ S.ui.q = el.value; return; }
   else if (d.in === 'set'){ S.set[d.k] = el.value; if (d.k === 'rs' || d.k === 'rb'){ const pv = document.getElementById('tplPv'); if (pv) pv.innerHTML = tplPv(); if (S.md){ delete S.md.rem1; delete S.md.rem2; } } }
-  else if (d.in === 'mail'){ S.md = S.md || {}; if (!S.md[d.t] || !S.md[d.t].dirty || S.md[d.t].week !== S.active.label) { const f = mailDraft(d.t, S.active.label); S.md[d.t] = Object.assign({}, f, {dirty:true, base:{body:f.body, to:f.to}}); } S.md[d.t][d.k] = el.value; }
+  else if (d.in === 'mail'){ S.md = S.md || {}; if (!S.md[d.t] || !S.md[d.t].dirty || S.md[d.t].week !== S.active.label) { const f = mailDraft(d.t, S.active.label); S.md[d.t] = Object.assign({}, f, {dirty:true, base:{body:f.body, to:f.to}}); delete S.md[d.t].html; } S.md[d.t][d.k] = el.value; }
   else if (d.in === 'tmail'){ S.teams[+d.i].mail = el.value.trim(); }
   else if (d.in === 'subs'){ S.cats[+d.i].subs = el.value.split(',').map(s => s.trim()).filter(Boolean); }
   else if (d.in === 'note'){ const n = (S.active.notes || []).find(x => x.id === d.id); if (n) n.text = el.value; }
