@@ -242,6 +242,7 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 .sync-slot{display:inline-flex}
 .leadbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fffaeb;border:1px solid #e3cf9e;border-radius:14px;padding:10px 14px;margin:14px 0 4px;font-size:15px}
 .leadbar .sp{flex:1}
+.leadox{margin:10px 0 4px}
 .lost{background:#fff1ec;border:1px solid #e9a58f;border-radius:12px;padding:10px 12px;margin:10px 0}
 .lost textarea{width:100%;min-height:90px;margin-top:6px;font-size:13px}
 .sync span{margin-left:6px;padding:1px 8px;border-radius:999px;background:#f1e2b8;font-size:12px}
@@ -867,7 +868,7 @@ function vTop(){
       </select>
       ${isLead() ? (R.role === 'input' && myTeams().length ? (myTeams().length > 1 ? `<select data-ch="roleTeam" aria-label="내 팀">${myTeams().map(n => `<option ${n===S.roleTeam?'selected':''}>${esc(n)}</option>`).join('')}</select>` : `<span class="pill on">${esc(S.roleTeam)}</span>`)
         : `<select data-ch="roleTeam" aria-label="내 팀">${S.roleTeam ? '' : '<option value="" selected>내 팀 고르기</option>'}${S.teams.map(t => `<option ${t.name===S.roleTeam?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`) : ''}
-      ${R.user ? `<span class="me">${esc(R.user.name)}님</span><button class="btn sm ghost" data-act="logout">로그아웃</button>` : ''}
+      ${R.user ? `<span class="me">${esc(R.user.name)}${R.role === 'admin' ? '님' : ' 팀장님'}</span><button class="btn sm ghost" data-act="logout">로그아웃</button>` : ''}
       ${R.on ? '<span class="sync-slot"></span>' : '<button class="btn sm ghost" data-act="reset">처음 상태로</button>'}
     </div></div></header>`;
 }
@@ -1447,7 +1448,7 @@ function render(){
   const views = {in:vIn, mtg:vMtg, history:vHistory, settings:vSettings};   // v5: 사업부별 점검(chk)·1차 완료 공유(pub) 화면은 쓰지 않음
   if (!views[S.tab] || (S.tab === 'settings' && !canManage())) S.tab = nowTab();
   const isPh = PH.some(p => p.id === S.tab);
-  const top = !isPh ? '' : (R.on && isLead()) ? vLeadBar() : vWeek();
+  const top = !isPh ? '' : (R.on && isLead()) ? vLeadBar() + `<div class="leadox">${vOX()}</div>` : vWeek();
   /* 구글 시트에 연결되지 않은 화면(키 없이 연 주소)은 예시 데이터라는 것을 분명히 알린다 */
   const demoBar = R.on ? '' : `<div class="demobar" role="note"><b>예시 화면입니다.</b> 실제 본부 데이터가 아니며, 여기에 쓴 내용은 저장·제출되지 않습니다. <b>메일로 받은 취합링크</b>로 열어 주세요.</div>`;
   document.getElementById('app').innerHTML = vTop() + demoBar + `<main class="wrap ${isPh ? '' : 'util'}">${top}<div class="sheet">${views[S.tab]()}</div></main>` + (S.ui.paper ? vPaper() : '');

@@ -93,8 +93,10 @@ async def main():
         rt = names[1]
         opts = await pb.locator('select[data-ch=roleTeam] option').all_inner_texts()
         ok.append(('팀장 사번: 내 팀만 고르기', await pb.evaluate('S.roleTeam') == rt and opts == [TEAMS[1], TEAMS[2]]))
-        ok.append(('팀장 사번: 이름과 로그아웃', '팀장A님' in await pb.inner_text('.top') and await pb.locator('[data-act=logout]').count() == 1))
+        ok.append(('팀장 사번: 이름(○○ 팀장님)과 로그아웃', '팀장A 팀장님' in await pb.inner_text('.top') and await pb.locator('[data-act=logout]').count() == 1))
         ok.append(('팀장 키: 단계 카드 대신 내 팀 한 줄', await pb.locator('.leadbar').count() == 1 and await pb.locator('.flow').count() == 0))
+        ok.append(('팀장 키: 사업부별 제출 현황(O/X)도 보임', await pb.locator('.leadox .oxb').count() == 1 and await pb.locator('.oxr').count() >= 1))
+        ok.append(('팀장 키: 이름 뒤에 팀장님', (await pb.locator('.me').count() == 0) or (await pb.locator('.me').inner_text()).endswith('팀장님')))
         # 팀장이 자기 팀 제출 -> 팀 조각만 저장, core는 거절 없이 안 보냄
         await pb.evaluate("t => { S.active.items.filter(x => x.team === t).forEach(x => x.title = x.title || '제목'); S.cats.forEach(c => { if (!S.active.items.some(i => i.team === t && i.cat === c.id)) (S.active.none[t] = S.active.none[t] || {})[c.id] = true; }); A.submit({t}); render(); }", rt)
         await pb.wait_for_timeout(2000)
