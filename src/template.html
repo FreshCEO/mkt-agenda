@@ -467,10 +467,10 @@ const TYPES = ['보고','자문 요청','의사결정 필요','이슈'];
 const KINDS = ['지시','확인 요청','전달'];
 const STAGES = [
   {t:'화 09:00', n:'새 주차 열림', d:['지난 주를 히스토리로 보관하고, 지난 주에 쓴 내용을 입력 칸에 그대로 채웁니다.']},
-  {t:'금 10:00', n:'안건 기입 마감', mail:'remind', d:['각 팀장의 안건 기입을 마감합니다. 확인 담당이 미제출 팀에 알람을 보냅니다.']},
+  {t:'금 10:00', n:'안건 기입 마감', d:['각 팀장의 안건 기입을 마감합니다. 미제출 팀에 리마인드 2차가 자동으로 갑니다.']},
   {t:'금 12:00', n:'사업부별 점검 마감', d:['각 사업부장, 센터장이 사업부 안건의 최종 점검을 마칩니다.']},
-  {t:'금 13:00', n:'최종 공지', mail:'report', d:['주인팀장이 확정된 본부의제를 최종 공지합니다.']},
-  {t:'월 08:00', n:'출력 완료', d:['주인팀장이 본부미팅 자료 출력을 마칩니다. 수정이 생긴 팀은 주인팀장과 소통한 뒤 해당 팀장이 출력합니다.']},
+  {t:'금 14:00', n:'1차 완료 공유', d:['취합된 본부의제를 사업부장, 센터장께 1차로 공유하고 월 07시까지 회신을 받습니다.']},
+  {t:'월 08:00', n:'최종 완료 공유', d:['회신을 반영한 최종 본부의제를 공유하고 본부미팅 자료로 출력합니다.']},
   {t:'월 오전', n:'본부미팅', d:['미팅이 끝나면 주요 내용을 요약해 둡니다. 다음 주차가 열릴 때 히스토리에 들어갑니다.']}
 ];
 const LAST = STAGES.length - 1;
@@ -484,9 +484,20 @@ const PH = [
 const phOf = st => Math.max(0, PH.findIndex(p => p.cur.includes(st)));
 const nowTab = () => PH[phOf(S.active.stage)].id;
 /* 금요일 세 시각은 설정에서 바꾼다. o는 미팅 월요일 기준 날짜 차이 */
-const DEF_T = {1:{o:-3,h:'10:00'}, 2:{o:-3,h:'12:00'}, 3:{o:-3,h:'13:00'}};
+const DEF_T = {1:{o:-3,h:'10:00'}, 2:{o:-3,h:'12:00'}, 3:{o:-3,h:'14:00'}};
 const FIX_T = {0:{o:-6,h:'09:00'}, 4:{o:0,h:'08:00'}, 5:{o:0,h:'09:00'}};
-const MAILS = {remind:'미제출 알람', report:'최종 공지'};
+/* 매주 자동 메일 5통. o는 미팅 월요일 기준 날짜 차이. 새 주차가 열리면 모두 자동 예약되고, 필요하면 화면에서 그 주만 보류한다 */
+const MQ = [
+  {id:'open',  n:'취합 요청',      o:-6, h:'10:00', kind:'open',   ph:'in'},
+  {id:'rem1',  n:'리마인드 1차',   o:-4, h:'15:00', kind:'remind', ph:'in'},
+  {id:'rem2',  n:'리마인드 2차',   o:-3, h:'10:00', kind:'remind', ph:'in'},
+  {id:'rep1',  n:'1차 완료 공유',  o:-3, h:'14:00', kind:'report', ph:'pub'},
+  {id:'final', n:'최종 완료 공유', o:0,  h:'08:00', kind:'final',  ph:'mtg'}
+];
+const mqOf = id => MQ.find(m => m.id === id);
+const mqT = m => DOW[(((1 + m.o) % 7) + 7) % 7] + ' ' + m.h;
+const autoResv = () => Object.fromEntries(MQ.map(m => [m.id, '자동']));
+const MAILS = {open:'취합 요청', rem1:'리마인드 1차', rem2:'리마인드 2차', rep1:'1차 완료 공유', final:'최종 완료 공유', remind:'미제출 알람', report:'최종 공지'};
 /* 사업부 이름과 확인 담당은 사업부장 일정표의 표현을 따른 추정값. 설정에서 고친다 */
 const ORG = CONF.org || [];
 const SHEET = CONF.link || '';
@@ -494,7 +505,10 @@ const SHEET = CONF.link || '';
 const SENDER = '본부미팅알람';
 const TPL = {
   rs:'[리마인드] {주차}차 본부미팅 아젠다 취합 요청 건_{마감일} {마감시각}',
-  rb:'팀장님 안녕하세요.\n' + SENDER + '입니다.\n\n\n{주차}차 본부미팅 아젠다 취합을 요청드립니다. (~{마감일} {마감시각} 까지)\n하기 링크의 {주차} 입력 화면에 업데이트하여 주시면 감사하겠습니다.\n(없으면 "없음" 표기 부탁드립니다)\n\n\n[취합링크]\n{링크}\n\n\n{마감일} {마감시각} 기준으로 미작성자분들께 개별 리마인드를 드릴 예정이오니, 그전까지 작성해주시기 바랍니다.\n\n\n' + SENDER + ' 올림\n'
+  rb:'팀장님 안녕하세요.\n' + SENDER + '입니다.\n\n\n{주차}차 본부미팅 아젠다 기입 마감은 {마감일} {마감시각}입니다.\n아래 팀은 아직 제출 전이니, 하기 링크에서 작성 후 [제출하기]를 눌러 주시면 감사하겠습니다.\n(해당 없는 분류는 "이번 주 없음"에 체크 부탁드립니다)\n\n\n[미완료 부서] {미제출수}팀 / 전체 {전체수}팀\n{미제출목록}\n\n\n[취합링크]\n{링크}\n\n\n' + SENDER + ' 올림\n',
+  /* 화 10:00 취합 요청 (새 주차가 열릴 때) */
+  os:'[요청] {주차}차 본부미팅 아젠다 취합 요청의 건_{마감일} {마감시각}까지',
+  ob:'팀장님 안녕하세요.\n' + SENDER + '입니다.\n\n\n{주차}차({미팅일} 본부미팅) 아젠다 취합을 시작합니다. (~{마감일} {마감시각} 까지)\n지난주 작성 내용과 본부장님 피드백이 입력 칸에 미리 들어가 있으니, 바뀐 부분만 고쳐 [제출하기]를 눌러 주시면 감사하겠습니다.\n(해당 없는 분류는 "이번 주 없음"에 체크 부탁드립니다)\n\n\n[취합링크]\n{링크}\n(처음 한 번 사번으로 로그인합니다)\n\n\n' + SENDER + ' 올림\n'
 };
 const TKEYS = ['주차','마감일','마감시각','전체수','제출수','미제출수','미제출팀','링크','주인팀장','이름'];
 const SAMPLE = CONF.sample || '';
@@ -511,7 +525,7 @@ const nowD = () => window.__now ? new Date(window.__now) : new Date();
 function stamp(){ const d = nowD(), p = n => String(n).padStart(2,'0'); return (d.getMonth()+1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
 
 let S;
-function newWeek(meeting){ return {label:weekLabel(meeting), meeting, stage:0, subs:{}, none:{}, items:[], fbAct:{}, late:{}, resv:{}, fin:{}, notes:[], printed:'', fix:{}}; }
+function newWeek(meeting){ return {label:weekLabel(meeting), meeting, stage:0, subs:{}, none:{}, items:[], fbAct:{}, late:{}, resv:autoResv(), fin:{}, notes:[], printed:'', fix:{}}; }
 function base(){
   /* 예시 피드백 5건은 해당 주차 히스토리의 본부미팅 피드백으로 넣는다 (화면 확인용) */
   const fb = [], weeks = clone(D.history);
@@ -847,7 +861,7 @@ function phFact(i){
   const a = S.active, ms = missOf(a.label), org = S.set.org || [];
   if (i === 0) return '제출 ' + (ms.total - ms.none.length) + '/' + ms.total + '팀' + (ms.none.length ? ', 미제출 ' + ms.none.length + '팀' : '');
   if (i === 1) return '점검 완료 ' + org.filter(o => (a.fin || {})[o.head]).length + '/' + org.length + ' 사업부';
-  if (i === 2) return (a.resv || {})[3] ? '공지 메일 예약됨' : a.stage >= 3 ? '공지 시각 지남' : '공지 메일 예약 전';
+  if (i === 2) return (a.resv || {}).rep1 ? '1차 공유 자동 발송 예정' : a.stage >= 3 ? '1차 공유 시각 지남' : '1차 공유 보류';
   const n = (a.notes || []).filter(x => (x.text || '').trim()).length;
   return (a.printed ? '출력 완료' : '출력 전') + ', 미팅 요약 ' + n + '건';
 }
@@ -915,7 +929,8 @@ function vIn(){
       <div style="overflow:auto;margin-top:10px"><table class="cum"><thead><tr><th>팀</th><th>사업부장</th><th>이번 달</th><th>이번 분기</th><th>최근 8주 (왼쪽이 오래된 주)</th></tr></thead><tbody>
       ${S.teams.map(t => { const c = cum(t.name); return `<tr><td>${esc(t.name)}</td><td class="mute">${esc(t.head || '미지정')}</td><td class="num ${c.m ? 'hot' : ''}">${c.m}회</td><td class="num ${c.q ? 'hot' : ''}">${c.q}회</td><td><span class="dots">${c.dots.map(d => `<i class="${d.s}" title="${esc(d.l)}"></i>`).join('')}</span></td></tr>`; }).join('')}
       </tbody></table></div>
-      <div class="small mute" style="margin-top:8px"><span class="dots"><i class="full"></i></span> 제출 <span class="dots" style="margin-left:10px"><i class="partial"></i></span> 일부 미기재 <span class="dots" style="margin-left:10px"><i class="none"></i></span> 미제출 <span class="dots" style="margin-left:10px"><i class="na"></i></span> 해당 주에 팀 없음</div></details></section>`;
+      <div class="small mute" style="margin-top:8px"><span class="dots"><i class="full"></i></span> 제출 <span class="dots" style="margin-left:10px"><i class="partial"></i></span> 일부 미기재 <span class="dots" style="margin-left:10px"><i class="none"></i></span> 미제출 <span class="dots" style="margin-left:10px"><i class="na"></i></span> 해당 주에 팀 없음</div></details></section>
+      <section class="blk"><div class="row"><h3>이번 주 자동 메일</h3><span class="small mute">새 주차가 열리면 자동으로 예약됩니다. 필요하면 그 주만 보류합니다.</span></div>${vMailBox('open')}${vMailBox('rem1')}${vMailBox('rem2')}</section>`;
   }
   return h + vInput();
 }
@@ -930,7 +945,7 @@ function vChk(){
       <div class="cks">${cks.map(c => { const ts = scopeTeams(c), no = ts.filter(n => !a.subs[n]), dv = [...new Set(org.filter(o => o.chk === c).map(o => o.div))].join(', ');
         return `<div class="card"><div class="row"><b style="font-family:var(--fh);font-size:16.5px">${esc(c)} 확인</b><span class="mute small">${esc(dv)}${dv ? ', ' : ''}${ts.length}팀</span></div><div class="row" style="margin-top:8px">${no.length ? `<span class="state no">미제출 ${no.length}팀</span><span class="small" style="font-weight:600">${esc(no.join(', '))}</span>` : '<span class="state ok">모두 제출</span>'}</div></div>`; }).join('')}</div>
       <div class="row" style="margin-top:14px"><span class="small mute" style="font-weight:700">알람 보낼 범위</span><button class="pill ${!S.ui.chk ? 'on' : ''}" data-act="chk" data-c="">전체</button>${cks.map(c => `<button class="pill ${S.ui.chk === c ? 'on' : ''}" data-act="chk" data-c="${esc(c)}">${esc(c)} 담당</button>`).join('')}</div>
-      ${vMailBox('remind', 1)}</section>`;
+      <div class="small mute" style="margin-top:10px">미제출 알람(리마인드 1차·2차)은 1단계 화면에서 자동으로 나갑니다.</div></section>`;
   }
   h += `<section class="blk"><div class="row"><h3>사업부별 최종 점검</h3>${canManage() ? `<span class="small mute">사업부를 고르면 그 사업부 안건만 보입니다</span>` : ''}</div>
     ${canManage() ? `<div class="row" style="margin:12px 0"><button class="pill ${!hd ? 'on' : ''}" data-act="hd" data-h="">전체</button>${org.map(o => `<button class="pill ${hd === o.head ? 'on' : ''}" data-act="hd" data-h="${esc(o.head)}">${esc(o.div)} ${esc(o.head)} <b>${fin[o.head] ? '점검 완료' : '점검 전'}</b></button>`).join('')}
@@ -970,7 +985,7 @@ function vPub(){
       <li class="${lateT.length ? 'warn' : ''}"><div><b>마감 후 추가 ${lateT.length}팀</b><span>${lateT.length ? esc(lateT.join(', ')) + '. 취합본에 마감 후 추가로 표시됩니다' : '마감 뒤에 들어온 내용이 없습니다'}</span></div></li>
       <li class="info"><div><b>지난 주와 같은 내용 ${same}건</b><span>고치지 않고 그대로 낸 안건입니다</span></div></li>
       <li class="info"><div><b>의사결정 필요, 이슈 ${urg}건</b><span>분류마다 맨 위에 올라갑니다</span></div></li></ul></div>`;
-  h += canManage() ? `<div class="grid2">${checks}<div>${vMailBox('report', 3, true)}</div></div>` : checks;
+  h += canManage() ? `<div class="grid2">${checks}<div>${vMailBox('rep1', true)}</div></div>` : checks;
   h += `<div class="row" style="margin-top:30px"><h3 style="font-size:20px">취합본</h3><span class="sp"></span><button class="pill ${!S.ui.type?'on':''}" data-act="type" data-t="">전체 <b>${all.length}</b>건</button>
     ${['의사결정 필요','이슈','자문 요청'].map(ty => `<button class="pill ${S.ui.type===ty?'on':''}" data-act="type" data-t="${ty}">${ty} <b>${cnt(ty)}</b>건</button>`).join('')}<button class="pill ${S.ui.type==='신규'?'on':''}" data-act="type" data-t="신규">신규 <b>${all.filter(i => isNew(i, label)).length}</b>건</button></div>`;
   if (!all.length) h += `<div class="card" style="margin-top:14px"><b>아직 제출된 안건이 없습니다.</b><div class="mute" style="margin-top:4px">1단계에서 한 팀을 제출하면 여기에 바로 정리됩니다.</div></div>`;
@@ -1012,12 +1027,16 @@ function mailBody(it, pad){
   return ls.map(l => { const deep = l.match(/^\s*/)[0].length > min, x = l.trim().replace(/^[-*•■·]\s*/, '');
     return pad + (deep && !/^[-*•■·]/.test(l.trim()) ? '  ' + x : '- ' + x) + '\n'; }).join('');
 }
-function mailText(label){
+function mailText(label, fin){
   const all = itemsOf(label), ms = missOf(label), ed = S.edits[label] || {}, w = S.weeks.find(x => x.label === label), meet = label === S.active.label ? S.active.meeting : (w || {}).meeting;
   const who = it => ' / ' + (team(it.team).head || it.team);
-  let t = '사업부장님, 센터장님 안녕하세요.\n' + label + '차 본부 미팅 아젠다 취합 내용을 아래와 같이 보고 드립니다.\n\n\n'
-    + '검토 후 추가 또는 삭제가 필요한 의제가 있으시면, 월요일' + (meet ? '(' + dt(meet).getDate() + '일)' : '') + ' 오전 7시까지 회신 부탁드립니다.\n'
-    + '주신 의견을 반영하여 최종 아젠다를 정리하겠습니다. 감사합니다.\n\n\n[취합링크]\n' + (S.set.link || '') + '\n';
+  /* 1차(금 14시): 회신 요청. 최종(월 08시): 회신을 반영한 본부미팅용 최종본 */
+  let t = fin
+    ? '사업부장님, 센터장님 안녕하세요.\n' + label + '차 본부 미팅 최종 아젠다를 아래와 같이 공유 드립니다.\n'
+      + '보내주신 의견을 반영하여 정리하였으며, 오늘 본부미팅 자료로 활용 부탁드립니다. 감사합니다.\n\n\n[취합링크]\n' + (S.set.link || '') + '\n'
+    : '사업부장님, 센터장님 안녕하세요.\n' + label + '차 본부 미팅 아젠다 1차 취합 내용을 아래와 같이 보고 드립니다.\n\n\n'
+      + '검토 후 추가 또는 삭제가 필요한 의제가 있으시면, 월요일' + (meet ? '(' + dt(meet).getDate() + '일)' : '') + ' 오전 7시까지 회신 부탁드립니다.\n'
+      + '주신 의견을 반영하여 최종 아젠다를 정리하겠습니다. 감사합니다.\n\n\n[취합링크]\n' + (S.set.link || '') + '\n';
   if (S.set.mailMiss !== false && ms.none.length) t += '\n※ 미제출 ' + ms.none.length + '팀 : ' + ms.none.join(', ') + '\n';
   /* 제목 다음과 소분류 묶음 사이에 빈 줄, 빈 소분류와 빈 분류는 '※ 이번주 이슈 없습니다.' */
   const NONE = '※ 이번주 이슈 없습니다.';
@@ -1057,7 +1076,8 @@ function mailHtml(body){
 function fillTpl(tp, who){
   const a = S.active, names = scopeTeams(who), none = names.filter(n => !a.subs[n]), own = S.set.owner || '', nm = who || ownerName(), tm = who ? '' : ((own.match(/\(([^)]+)\)/) || [])[1] || '');
   const v = {'주차':a.label, '마감일':fmt(deadline()), '마감시각':dlT(), '전체수':names.length, '제출수':names.length - none.length, '미제출수':none.length,
-    '미제출팀':none.join(', ') || '없음', '링크':S.set.link || '', '주인팀장':(tm ? tm + ' ' : '') + nm, '이름':nm};
+    '미제출팀':none.join(', ') || '없음', '링크':S.set.link || '', '주인팀장':(tm ? tm + ' ' : '') + nm, '이름':nm,
+    '미제출목록':none.length ? none.map(n => ' - ' + n + (team(n).head ? ' (' + (orgOf(team(n).head).div ? orgOf(team(n).head).div + ' ' : '') + team(n).head + ')' : '')).join('\n') : ' - 없음', '미팅일':fmt(a.meeting)};
   return String(tp || '').replace(/\{([^{}]+)\}/g, (m, k) => k in v ? v[k] : m);
 }
 function vPaper(){
@@ -1097,6 +1117,7 @@ function vMtg(){
     <p class="lead">월요일 ${stAt(4).h} 전에 본부미팅 자료를 출력합니다. 미팅이 끝나면 주요 내용만 요약해 두면 되고, 다음 주차가 열릴 때 히스토리에 자동으로 들어갑니다.</p>${vStrip(PH[3])}
     <section class="blk" style="margin-top:6px"><div class="row"><h3>월요일 출력</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span></div>
       <div class="row" style="margin-top:10px"><button class="btn pri" data-act="paper">본부미팅용 한 장 보기, 인쇄</button>${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
+      ${canManage() ? vMailBox('final', true) : ''}
       <div class="note" style="margin-top:10px">최종 공지 뒤에 수정이 생긴 팀은 주인팀장과 소통한 뒤 해당 팀장이 직접 출력합니다.${fixT.length ? ' 최종 공지 뒤에 고친 팀: ' + esc(fixT.join(', ')) : ''}</div></section>
     <section class="blk"><div class="row"><h3>본부미팅 주요 내용</h3><span class="small mute">다음 주차가 열리면 히스토리에서 해당 팀 칸 오른쪽에 들어갑니다</span></div>`;
   if (canManage()) h += `<div class="card form" style="margin-top:10px">
@@ -1246,25 +1267,33 @@ function vHistory(){
 }
 
 /* ---------- 화면: 메일 발송 ---------- */
+/* 받는 사람: 한 사람이 두 팀을 맡으면 한 번만. 참조: 그 팀들의 사업부장(받는 사람에 이미 있으면 뺌) */
+const leadMails = ns => [...new Set(ns.map(n => team(n).mail).filter(Boolean))];
+const headMails = (ns, ex) => [...new Set(ns.map(n => orgOf(team(n).head).mail).filter(Boolean))].filter(x => !ex.includes(x));
+const kindOf = type => (mqOf(type) || {kind: type === 'remind' ? 'remind' : 'report'}).kind;
 function mailDraft(type, week){
-  const a = S.active;
-  if (type === 'remind'){
-    const who = S.ui.chk || '', m = scopeTeams(who).filter(n => !a.subs[n]), mails = [...new Set(m.map(n => team(n).mail).filter(Boolean))];   /* 한 사람이 두 팀을 맡으면 한 번만 */
-    /* 참조: 미제출 팀의 사업부장(센터장). 실제 리마인드 메일과 같게. 주소는 설정의 사업부(org) mail */
-    const heads = [...new Set(m.map(n => orgOf(team(n).head).mail).filter(Boolean))].filter(x => !mails.includes(x));
-    return {type, week:a.label, to:mails.length ? mails.join(', ') : m.join(', '), cc:heads.join(', '), subject:fillTpl(S.set.rs, who), body:fillTpl(S.set.rb, who), n:m.length};
+  const a = S.active, kind = kindOf(type);
+  if (kind === 'open'){
+    const ns = S.teams.map(t => t.name), to = leadMails(ns);
+    return {type, week:a.label, to:to.join(', '), cc:headMails(ns, to).join(', '), subject:fillTpl(S.set.os || TPL.os), body:fillTpl(S.set.ob || TPL.ob), n:ns.length};
   }
-  const w = week || S.view;
-  return {type:'report', week:w, to:S.set.toMail || S.set.to, cc:S.set.ccMail || S.set.cc, subject:'[보고] ' + w + '차 본부미팅 아젠다 취합의 건', body:mailText(w)};
+  if (kind === 'remind'){
+    const who = S.ui.chk || '', m = scopeTeams(who).filter(n => !a.subs[n]), mails = leadMails(m), nth = type === 'rem2' ? '2' : type === 'rem1' ? '1' : '';
+    const subject = fillTpl(S.set.rs, who).replace(/^\[리마인드\]/, nth ? '[리마인드 ' + nth + '차]' : '[리마인드]');
+    return {type, week:a.label, to:mails.length ? mails.join(', ') : m.join(', '), cc:headMails(m, mails).join(', '), subject, body:fillTpl(S.set.rb, who), n:m.length};
+  }
+  const w = week || S.view, fin = kind === 'final';
+  return {type, week:w, to:S.set.toMail || S.set.to, cc:S.set.ccMail || S.set.cc, subject:'[보고] ' + w + '차 본부미팅 아젠다 ' + (fin ? '최종 완료 공유의 건' : '1차 취합 완료 공유의 건'), body:mailText(w, fin)};
 }
 const mailOf = type => { const d = (S.md || {})[type]; return d && d.dirty && d.week === S.active.label ? d : mailDraft(type, S.active.label); };
-function vMailBox(type, i, defOpen){
-  const a = S.active, m = mailOf(type), rs = (a.resv || {})[i], view = (S.ui.mv || {})[type] !== 'edit', ms = missOf(a.label), hasAddr = /@/.test(m.to);
-  const none = type === 'remind' && !scopeTeams(S.ui.chk || '').some(n => !a.subs[n]), k = 'mo_' + type, open = S.ui[k] === undefined ? !!defOpen : S.ui[k];
-  const hint = type === 'report' ? '사업부별 점검에서 뺀 안건은 빠지고, 정한 순서대로 들어갑니다.' : '지금 제출 현황 기준입니다. 보내는 시점의 숫자로 다시 채워집니다.';
+function vMailBox(type, defOpen){
+  const q = mqOf(type), kind = q.kind, a = S.active, m = mailOf(type), rs = (a.resv || {})[type], view = (S.ui.mv || {})[type] !== 'edit', ms = missOf(a.label), hasAddr = /@/.test(m.to), at = mqT(q);
+  const none = kind === 'remind' && !scopeTeams(S.ui.chk || '').some(n => !a.subs[n]), k = 'mo_' + type, open = S.ui[k] === undefined ? !!defOpen : S.ui[k];
+  const hint = kind === 'report' || kind === 'final' ? '사업부별 점검에서 뺀 안건은 빠지고, 정한 순서대로 들어갑니다.' : kind === 'open' ? '팀장 전원에게 갑니다. 지난주 내용과 본부장님 피드백이 입력 칸에 미리 들어가 있다는 안내입니다.' : '보내는 시점의 미제출 팀에게만 갑니다. 미제출 팀 목록이 함께 들어갑니다.';
+  const i = type;
   /* 고친 초안이 그 뒤 바뀐 제출, 점검 내용을 놓치고 있는지 */
   const fresh = m.dirty ? mailDraft(type, a.label) : null, stale = !!(fresh && m.base && (m.base.body !== fresh.body || m.base.to !== fresh.to));
-  return `<details class="mbox" ${open ? 'open' : ''} data-tg="${k}"><summary><b>${stT(i)} ${MAILS[type]}</b><span class="tag ${rs ? 't-new' : ''}">${rs ? '예약됨' : '예약 전'}</span>${m.dirty ? '<span class="tag demo">직접 고친 내용</span>' : ''}<span class="sm">${none ? '지금은 보낼 대상이 없습니다' : esc(m.subject)}</span></summary>
+  return `<details class="mbox" ${open ? 'open' : ''} data-tg="${k}"><summary><b>${at} ${MAILS[type]}</b><span class="tag ${rs ? 't-new' : ''}">${rs ? '자동 발송 예정' : '이번 주 보류'}</span>${m.dirty ? '<span class="tag demo">직접 고친 내용</span>' : ''}<span class="sm">${none ? '지금은 보낼 대상이 없습니다' : esc(m.subject)}</span></summary>
     <div class="in form">${stale ? `<div class="note warn" style="margin-top:12px">본문을 고친 뒤에 제출이나 점검 내용이 바뀌었습니다. 지금 초안에는 그 변화가 빠져 있습니다. 반영하려면 [내용 다시 만들기]를 누르세요(직접 고친 부분은 사라집니다).</div>` : ''}${none ? `<div class="note" style="margin-top:12px">이 범위의 팀이 모두 제출해서 알람을 보낼 대상이 없습니다.</div>` : `
       <label for="mTo_${type}">받는 사람</label><input id="mTo_${type}" class="inp" value="${esc(m.to)}" data-in="mail" data-t="${type}" data-k="to">
       ${hasAddr ? '' : `<div class="small" style="color:var(--red);font-weight:700;margin-top:4px">이름만 들어 있습니다. 설정에 메일 주소를 저장해 두면 주소로 채워집니다.</div>`}
@@ -1272,11 +1301,11 @@ function vMailBox(type, i, defOpen){
       <label for="mSb_${type}">제목</label><input id="mSb_${type}" class="inp" value="${esc(m.subject)}" data-in="mail" data-t="${type}" data-k="subject" style="font-weight:700">
       <div class="row" style="margin:12px 0 5px"><span class="flabel" style="margin:0">본문</span><span class="sp"></span><span class="seg"><button aria-pressed="${view}" data-act="mailView" data-t="${type}" data-v="view">받는 사람 화면</button><button aria-pressed="${!view}" data-act="mailView" data-t="${type}" data-v="edit">본문 고치기</button></span></div>
       ${view ? `<div class="mprev" id="mPv_${type}">${mailHtml(m.body)}</div>` : `<textarea id="mBd_${type}" class="mb-body" aria-label="본문" data-in="mail" data-t="${type}" data-k="body">${esc(m.body)}</textarea>`}
-      ${type === 'report' ? `<div class="opts"><label><input type="checkbox" data-ch="mset" data-k="mailMiss" ${S.set.mailMiss !== false ? 'checked' : ''}> 미제출 팀 한 줄 넣기</label><label><input type="checkbox" data-ch="mset" data-k="mailSum" ${S.set.mailSum ? 'checked' : ''}> 긴 안건은 요약본으로 넣기</label></div>` : ''}
+      ${kind === 'report' || kind === 'final' ? `<div class="opts"><label><input type="checkbox" data-ch="mset" data-k="mailMiss" ${S.set.mailMiss !== false ? 'checked' : ''}> 미제출 팀 한 줄 넣기</label><label><input type="checkbox" data-ch="mset" data-k="mailSum" ${S.set.mailSum ? 'checked' : ''}> 긴 안건은 요약본으로 넣기</label></div>` : ''}
       <div class="small mute" style="margin-top:8px">${hint}</div>
       <div class="row" style="margin-top:12px"><button class="btn" data-act="mailCopy" data-t="${type}">서식 그대로 복사</button><button class="btn" data-act="send" data-t="${type}">메일 창 열기</button><button class="btn ghost" data-act="mailReset" data-t="${type}">내용 다시 만들기</button></div>
-      <div class="row" style="margin-top:10px"><button class="btn ${rs ? 'tog' : 'pri'}" aria-pressed="${!!rs}" data-act="resv" data-i="${i}" ${R.state === 'fail' ? 'disabled title="저장이 안 된 상태에서는 예약할 수 없습니다"' : ''}>${rs ? '예약됨 (' + esc(rs) + ') · 누르면 예약 취소' : stT(i) + ' 발송 예약'}</button>
-        <span class="small mute">${R.on ? '예약하면 ' + stT(i) + '에 이 내용 그대로 자동으로 보냅니다.' : '예약 표시만 남깁니다.'}</span></div>`}</div></details>`;
+      <div class="row" style="margin-top:10px"><button class="btn ${rs ? 'tog' : 'pri'}" aria-pressed="${!!rs}" data-act="resv" data-i="${i}" ${R.state === 'fail' ? 'disabled title="저장이 안 된 상태에서는 바꿀 수 없습니다"' : ''}>${rs ? '자동 발송 예정 · 누르면 이번 주 보류' : '보류 중 · 누르면 ' + at + ' 자동 발송'}</button>
+        <span class="small mute">${R.on ? at + '에 그 시점 내용으로 자동으로 보냅니다. 직접 고친 초안이 있으면 그 내용으로 보냅니다.' : '예약 표시만 남깁니다.'}</span></div>`}</div></details>`;
 }
 function vTpl(){
   return `<div class="card form" style="margin-top:16px"><div class="row"><h3>미제출 알람 메일 양식</h3><span class="sp"></span><button class="btn sm ghost" data-act="tplReset">기본 양식으로</button></div>
@@ -1344,9 +1373,9 @@ function advance(to){
   while (a.stage < to){
     a.stage++;
     const miss = S.teams.map(t => t.name).filter(n => !a.subs[n]), org = S.set.org || [];
-    if (a.stage === 1){ log('안건 기입 마감. 미제출 ' + miss.length + '팀' + (miss.length ? ': ' + miss.join(', ') : '')); if (miss.length) record('remind', '알람 시각' + ((a.resv || {})[1] ? ' (예약해 둠)' : ' (예약 표시 없음)') + ', 미제출 ' + miss.length + '팀', miss.join(', ')); }
+    if (a.stage === 1){ log('안건 기입 마감. 미제출 ' + miss.length + '팀' + (miss.length ? ': ' + miss.join(', ') : '')); if (miss.length) log('리마인드 2차 ' + ((a.resv || {}).rem2 ? '자동 발송 예정' : '보류')); }
     if (a.stage === 2) log('사업부별 점검 마감. 점검 완료 ' + org.filter(o => (a.fin || {})[o.head]).length + '/' + org.length + ' 사업부');
-    if (a.stage === 3){ log('최종 공지 시각. 받는 사람 ' + S.set.to + ', 참조 ' + S.set.cc); record('report', '공지 시각' + ((a.resv || {})[3] ? ' (예약해 둠)' : ' (예약 표시 없음)'), S.set.toMail || S.set.to); }
+    if (a.stage === 3) log('1차 완료 공유 시각. ' + ((a.resv || {}).rep1 ? '자동 발송 예정' : '보류'));
     if (a.stage === 4) log('월요일 출력 완료 시각' + (a.printed ? ' (출력 완료 표시됨)' : ' (출력 완료 표시 없음)'));
     if (a.stage === 5) log('본부미팅 진행');
   }
@@ -1393,20 +1422,20 @@ const A = {
   hT(d){ S.ui.hT = d.t; },
   fin(d){ if (S.role !== 'head' || !d.h) return false; (S.active.fin = S.active.fin || {})[d.h] = stamp(); log(orgOf(d.h).div + ' 점검 완료 (' + d.h + ')'); toast(orgOf(d.h).div + ' 점검을 마쳤습니다. 이 사업부 안건은 잠깁니다.'); },
   unfin(d){ if (S.role !== 'head' || !d.h) return false; delete (S.active.fin || {})[d.h]; log(orgOf(d.h).div + ' 점검 완료 취소'); toast('점검 완료를 취소했습니다. 다시 고칠 수 있습니다.'); },
-  chk(d){ S.ui.chk = d.c; if (S.md) delete S.md.remind; },
+  chk(d){ S.ui.chk = d.c; if (S.md){ delete S.md.rem1; delete S.md.rem2; } },
   printed(){ const a = S.active; if (a.printed){ a.printed = ''; log('출력 완료 표시 해제'); } else { a.printed = stamp(); log('본부미팅 자료 출력 완료로 표시'); toast('출력 완료로 표시했습니다'); } },
   noteAdd(){ (S.active.notes = S.active.notes || []).push({id:uid(), team:S.inTeam, text:''}); },
   noteDel(d){ S.active.notes = (S.active.notes || []).filter(x => x.id !== d.id); },
   logout(){ try{ const c = JSON.parse(localStorage.getItem(CONN) || '{}'); c.k = ''; localStorage.setItem(CONN, JSON.stringify(c)); localStorage.removeItem(LS + '-srv'); }catch(e){} location.reload(); return false; },
   reset(){ if (R.on) return false; try{ localStorage.removeItem(LS); }catch(e){} boot(); toast('처음 상태로 되돌렸습니다'); },
   stg(d){ const i = +d.i; S.ui.stg = S.ui.stg === i ? null : i; },
-  resv(d){ const a = S.active, i = +d.i, nm = stT(i) + ' ' + MAILS[STAGES[i].mail]; a.resv = a.resv || {};
-    /* 서버 모드에서 예약은 실제 자동 발송으로 이어지므로 한 번 묻는다 */
-    if (!a.resv[i] && R.ready){ const ms = missOf(a.label), org = S.set.org || [], unfin = org.filter(o => !(a.fin || {})[o.head]).length;
-      const q = STAGES[i].mail === 'report' ? '점검 안 마친 사업부 ' + unfin + '곳, 미제출 ' + ms.none.length + '팀입니다.\n' + stT(i) + '에 지금 화면의 보고 메일 내용 그대로 보냅니다. 예약할까요?' : '미제출 ' + ms.none.length + '팀에 ' + stT(i) + ' 알람을 보냅니다. 예약할까요?';
-      if (!confirm(q)) return false; }
-    if (a.resv[i]){ delete a.resv[i]; log(nm + ' 메일 예약 표시 해제'); toast('예약 표시를 풀었습니다'); }
-    else { a.resv[i] = stamp(); log(nm + ' 메일 예약해 둠으로 표시'); S.sent.unshift({ts:stamp(), type:STAGES[i].mail, week:a.label, how:'예약해 둠으로 표시, ' + stT(i) + ' 발송', to:''}); toast(nm + ' 메일을 예약해 둠으로 표시했습니다'); } },
+  /* 자동 메일 보류/다시 예약 (메일 id 단위). 보류는 그 주만 */
+  resv(d){ const a = S.active, id = d.i, q = mqOf(id); if (!q) return false; const nm = mqT(q) + ' ' + MAILS[id]; a.resv = a.resv || {};
+    if (!a.resv[id] && R.ready){ const ms = missOf(a.label), org = S.set.org || [], unfin = org.filter(o => !(a.fin || {})[o.head]).length;
+      const msg = q.kind === 'report' || q.kind === 'final' ? '점검 안 마친 사업부 ' + unfin + '곳, 미제출 ' + ms.none.length + '팀입니다.\n' + mqT(q) + '에 그 시점 보고 내용으로 보냅니다. 다시 예약할까요?' : mqT(q) + '에 ' + MAILS[id] + ' 메일을 보냅니다. 다시 예약할까요?';
+      if (!confirm(msg)) return false; }
+    if (a.resv[id]){ delete a.resv[id]; log(nm + ' 메일 이번 주 보류'); toast(nm + ' 메일을 이번 주 보류했습니다'); }
+    else { a.resv[id] = stamp(); log(nm + ' 메일 다시 예약'); toast(nm + ' 메일을 다시 예약했습니다'); } },
   stage(d){ const i = +d.i; if (realBlock() || !canManage()) return false; if (i > S.active.stage){ advance(i); toast(stName(i)); } else if (i < S.active.stage){ S.active.stage = i; log('단계 되돌림: ' + stName(i)); toast(stName(i) + ' 시점으로 되돌렸습니다'); } },
   prev(){ if (realBlock() || !canManage() || S.active.stage === 0) return false; const was = phOf(S.active.stage); S.active.stage--; follow(was); log('이전 시점으로 되돌림: ' + stName(S.active.stage)); toast(stName(S.active.stage) + ' 시점으로 되돌렸습니다'); },
   next(){ if (realBlock() || !canManage() || S.active.stage === LAST) return false; const was = phOf(S.active.stage); advance(S.active.stage + 1); follow(was); toast(stName(S.active.stage)); },
@@ -1464,7 +1493,7 @@ const A = {
   cell(d, el){ el.classList.toggle('open'); return false; },
   mailReset(d){ if (S.md) delete S.md[d.t]; toast('지금 데이터로 다시 만들었습니다'); },
   mailView(d){ (S.ui.mv = S.ui.mv || {})[d.t] = d.v; },
-  tplReset(){ S.set.rs = TPL.rs; S.set.rb = TPL.rb; if (S.md){ delete S.md.all; delete S.md.remind; } toast('기본 양식으로 되돌렸습니다'); },
+  tplReset(){ S.set.rs = TPL.rs; S.set.rb = TPL.rb; S.set.os = TPL.os; S.set.ob = TPL.ob; if (S.md){ delete S.md.rem1; delete S.md.rem2; delete S.md.open; } toast('기본 양식으로 되돌렸습니다'); },
   mailCopy(d){ const m = mailOf(d.t); copyRich(mailHtml(m.body), m.body, '서식과 함께 복사했습니다. 네이버웍스 메일쓰기 본문에 붙여넣으면 됩니다.'); log(MAILS[d.t] + ' 메일 본문 복사 (서식 포함)'); return false; },
   send(d){ const m = mailOf(d.t), clean = s => (s || '').split(',').map(x => x.trim()).filter(x => /@/.test(x)).join(',');
     copyRich(mailHtml(m.body), m.body, '메일 창을 열었습니다. 본문은 서식과 함께 복사해 두었으니 붙여넣고 보내면 됩니다.');
@@ -1523,7 +1552,7 @@ document.addEventListener('change', e => {
     else { S.set.times = old; toast('순서가 맞지 않아 바꾸지 않았습니다. 기입 마감, 점검 마감, 최종 공지 순서여야 합니다.'); }
   }
   else if (d.ch === 'noteTeam'){ const n = (S.active.notes || []).find(x => x.id === d.id); if (n) n.team = el.value; }
-  else if (d.ch === 'mset'){ S.set[d.k] = el.checked; if (S.md) delete S.md.report; }
+  else if (d.ch === 'mset'){ S.set[d.k] = el.checked; if (S.md){ delete S.md.rep1; delete S.md.final; } }
   else if (d.ch === 'head'){ S.teams[+d.i].head = el.value; S.teams[+d.i].guess = false; }
   else if (d.ch === 'inc'){ ((S.edits[d.w] = S.edits[d.w] || {})[d.id] = S.edits[d.w][d.id] || {}).inc = el.checked; }
   else if (d.ch === 'none'){ (S.active.none[d.t] = S.active.none[d.t] || {})[d.c] = el.checked; }
@@ -1538,7 +1567,7 @@ document.addEventListener('input', e => {
   else if (d.in === 'fbAct'){ S.active.fbAct[d.id] = el.value; }
   else if (d.in === 'tr'){ S.ui.tr = el.value; }
   else if (d.in === 'q'){ S.ui.q = el.value; return; }
-  else if (d.in === 'set'){ S.set[d.k] = el.value; if (d.k === 'rs' || d.k === 'rb'){ const pv = document.getElementById('tplPv'); if (pv) pv.innerHTML = tplPv(); if (S.md){ delete S.md.all; delete S.md.remind; } } }
+  else if (d.in === 'set'){ S.set[d.k] = el.value; if (d.k === 'rs' || d.k === 'rb'){ const pv = document.getElementById('tplPv'); if (pv) pv.innerHTML = tplPv(); if (S.md){ delete S.md.rem1; delete S.md.rem2; } } }
   else if (d.in === 'mail'){ S.md = S.md || {}; if (!S.md[d.t] || !S.md[d.t].dirty || S.md[d.t].week !== S.active.label) { const f = mailDraft(d.t, S.active.label); S.md[d.t] = Object.assign({}, f, {dirty:true, base:{body:f.body, to:f.to}}); } S.md[d.t][d.k] = el.value; }
   else if (d.in === 'tmail'){ S.teams[+d.i].mail = el.value.trim(); }
   else if (d.in === 'subs'){ S.cats[+d.i].subs = el.value.split(',').map(s => s.trim()).filter(Boolean); }

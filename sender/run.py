@@ -51,14 +51,13 @@ def save_ledger(L): LEDGER.write_text(json.dumps(L, ensure_ascii=False, indent=1
 # 화면 안에서: 예약된 메일 중 보낼 때가 된 것을 고른다
 PICK = """(now) => {
   const a = S.active, out = [];
-  STAGES.forEach((st, i) => {
-    if (!st.mail) return;
-    const at = addDays(a.meeting, stAt(i).o) + 'T' + stAt(i).h + ':00';
-    const done = (S.sent || []).some(x => x.week === a.label && x.type === st.mail && /자동 발송/.test(x.how || ''));
+  MQ.forEach(q => {   // 매주 자동 메일 5통: 화 취합 요청, 목·금 리마인드, 금 1차 공유, 월 최종 공유
+    const at = addDays(a.meeting, q.o) + 'T' + q.h + ':00';
+    const done = (S.sent || []).some(x => x.week === a.label && x.type === q.id && /자동 발송/.test(x.how || ''));
     S.ui.chk = '';
-    const m = mailOf(st.mail);
-    const none = st.mail === 'remind' && !scopeTeams('').some(n => !a.subs[n]);
-    out.push({i, type: st.mail, name: MAILS[st.mail], week: a.label, at, resv: !!(a.resv || {})[i], done, none, subject: m.subject, body: m.body, to: m.to, cc: m.cc || '', edited: !!m.dirty});
+    const m = mailOf(q.id);
+    const none = q.kind === 'remind' && !scopeTeams('').some(n => !a.subs[n]);
+    out.push({type: q.id, name: MAILS[q.id], week: a.label, at, resv: !!(a.resv || {})[q.id], done, none, subject: m.subject, body: m.body, to: m.to, cc: m.cc || '', edited: !!m.dirty, bold: q.kind === 'report' || q.kind === 'final'});
   });
   return out;
 }"""
