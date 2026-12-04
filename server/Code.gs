@@ -1,6 +1,6 @@
 /* 본부의제 보드 저장 서버 (구글 시트에 붙은 Apps Script 웹 앱)
- * 화면은 POST {op, key, who, args} 를 보내고 {ok, data | error} 를 받는다.
- * 키는 코드에 두지 않는다. 스크립트 속성 ADMIN_KEY(관리), INPUT_KEY(팀장 입력)에만 둔다.
+ * 화면은 POST {op, key(사번), args} 를 보내고 {ok, data | error} 를 받는다. 작성자 이름은 서버가 사번으로 정한다.
+ * 사번 명단은 시트의 users 탭에만 둔다(코드에 두지 않음). 예비 관리 키는 스크립트 속성 ADMIN_KEY.
  * 저장 단위(조각): core = 공통 상태, team:<팀> = 이번 주 그 팀의 안건과 제출 상태.
  * 조각마다 버전이 있어, 다른 사람이 먼저 고친 조각은 덮어쓰지 않고 최신 내용을 돌려준다.
  */
@@ -14,11 +14,11 @@ function doPost(e) {
   let res;
   try {
     const q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const role = roleOf(q.key);
-    const who = String(q.who || '').slice(0, 60);
+    const u = userOf(q.key);
     const args = q.args || {};
-    if (q.op === 'get') res = { ok: true, data: withLock(() => opGet(role, args)) };   // 쓰는 중간 상태를 읽지 않게 잠금
-    else if (q.op === 'put') res = { ok: true, data: withLock(() => opPut(role, who, args)) };
+    if (q.op === 'get') res = { ok: true, data: withLock(() => opGet(u, args)) };   // 쓰는 중간 상태를 읽지 않게 잠금
+    else if (q.op === 'put') res = { ok: true, data: withLock(() => opPut(u, args)) };
+    else if (q.op === 'setUsers') res = { ok: true, data: withLock(() => opSetUsers(u, args)) };
     else throw new Error('알 수 없는 요청');
   } catch (err) {
     res = { ok: false, error: String((err && err.message) || err) };
@@ -28,13 +28,43 @@ function doPost(e) {
 
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-function roleOf(key) {
-  const a = PROPS.getProperty('ADMIN_KEY'), i = PROPS.getProperty('INPUT_KEY');
-  if (!a && !i) throw new Error('서버에 키가 아직 설정되지 않았습니다');
-  if (!key) throw new Error('키가 필요합니다');
-  if (a && key === a) return 'admin';
-  if (i && key === i) return 'input';
-  throw new Error('키가 맞지 않습니다');
+/* ---------- 로그인: 사번 ----------
+ * users 시트(사번, 이름, 역할 admin|lead, 팀(쉼표), 메일)에 있는 사번으로 들어온다.
+ * admin: 모든 팀과 설정. lead: 자기 팀 조각만 저장.
+ * 스크립트 속성 ADMIN_KEY는 관리용 예비 키(발송기 등). users가 있으면 공용 INPUT_KEY는 쓰지 않는다.
+ * 틀린 사번이 10분에 20번 넘으면 10분 동안 모든 로그인을 막는다(사번은 추측하기 쉬우므로). */
+const SH_USERS = 'users';
+function readUsers() {
+  const s = book().getSheetByName(SH_USERS); if (!s || s.getLastRow() < 2) return {};
+  const m = {};
+  s.getRange(2, 1, s.getLastRow() - 1, 5).getValues().forEach(r => {
+    const no = String(r[0]).trim(); if (!no) return;
+    m[no] = { no, name: String(r[1]).trim(), role: String(r[2]).trim() === 'admin' ? 'admin' : 'input', teams: String(r[3]).split(',').map(x => x.trim()).filter(Boolean) };
+  });
+  return m;
+}
+function userOf(key) {
+  const cache = CacheService.getScriptCache(), fails = Number(cache.get('loginFails') || 0);
+  if (fails >= 20) throw new Error('잠시 로그인이 막혀 있습니다. 10분 뒤에 다시 시도해 주세요.');
+  key = String(key || '').trim();
+  if (!key) throw new Error('사번을 입력해 주세요');
+  const users = readUsers(), a = PROPS.getProperty('ADMIN_KEY'), i = PROPS.getProperty('INPUT_KEY');
+  if (users[key]) return users[key];
+  if (a && key === a) return { no: '', name: '관리', role: 'admin', teams: [] };
+  if (!Object.keys(users).length && i && key === i) return { no: '', name: '팀장', role: 'input', teams: [] };   // users를 만들기 전 호환
+  cache.put('loginFails', String(fails + 1), 600);
+  try { logSheet().appendRow([new Date(), '-', '-', 'login-fail', key.replace(/.(?=.{2})/g, '*')]); } catch (e) {}
+  throw new Error('사번이 맞지 않습니다');
+}
+function opSetUsers(u, args) {
+  if (u.role !== 'admin') throw new Error('관리 권한이 필요합니다');
+  const rows = (args.users || []).map(x => [String(x.no), x.name || '', x.role === 'admin' ? 'admin' : 'lead', (x.teams || []).join(', '), x.mail || '']);
+  const s = book().getSheetByName(SH_USERS) || book().insertSheet(SH_USERS);
+  s.clearContents(); s.getRange(1, 1, 1, 5).setValues([['사번', '이름', '역할', '팀', '메일']]).setFontWeight('bold');
+  if (rows.length) s.getRange(2, 1, rows.length, 5).setNumberFormat('@').setValues(rows);
+  s.setFrozenRows(1);
+  logSheet().appendRow([new Date(), u.name, u.role, 'users', rows.length + '명']);
+  return { n: rows.length };
 }
 
 function withLock(fn) {
@@ -76,13 +106,16 @@ function writeSlice(map, k, json, who) {
 }
 
 /* ---------- 요청 ---------- */
-function opGet(role, args) {
+function opGet(u, args) {
   const map = readStore(), have = args.have || {}, slices = [];
   Object.keys(map).forEach(k => { if (map[k].ver !== Number(have[k])) slices.push({ k, ver: map[k].ver, json: map[k].json }); });
-  return { role, slices, keys: Object.keys(map), log: recentLog(150) };
+  return { role: u.role, user: { name: u.name, teams: u.teams }, slices, keys: Object.keys(map), log: recentLog(150) };
 }
 
-function opPut(role, who, args) {
+function opPut(u, args) {
+  const role = u.role, who = u.name || '-';
+  // 팀장은 자기 팀 조각만 (users에 팀이 적혀 있을 때). 관리는 모두
+  const mayWrite = k => role === 'admin' || (k.indexOf('team:') === 0 && (!u.teams.length || u.teams.indexOf(k.slice(5)) >= 0));
   let map = readStore(), teamTouched = false;
   const vers = {}, conflicts = [], denied = [], dropped = [];
   // 관리 키만: 화면에 더는 없는 팀 조각을 먼저 지운다 (데이터를 통째로 바꿨을 때). 아래쪽 줄부터 지워 줄 번호가 밀리지 않게 한다
@@ -96,7 +129,7 @@ function opPut(role, who, args) {
   (args.slices || []).forEach(x => {
     const k = String(x.k || '');
     if (!/^(core|team:.+)$/.test(k)) return;
-    if (role !== 'admin' && k === 'core') { denied.push(k); return; }
+    if (!mayWrite(k)) { denied.push(k); return; }
     const cur = map[k], have = Number(x.ver) || 0;
     if ((cur ? cur.ver : 0) !== have) { conflicts.push({ k, ver: cur ? cur.ver : 0, json: cur ? cur.json : '' }); return; }
     JSON.parse(x.json); // 깨진 내용은 저장하지 않는다

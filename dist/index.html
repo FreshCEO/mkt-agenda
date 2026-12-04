@@ -439,6 +439,11 @@ details.dn > summary{cursor:pointer;font-family:var(--fh);font-size:15px;font-we
 .ht-fb .mute{color:#5b6a82}
 .fbin{border:1.5px solid var(--blue-line);background:var(--blue-bg);border-left:5px solid var(--blue);border-radius:10px;padding:8px 12px;margin:8px 0 2px;font-size:14px;color:#2b3a52}
 .fbin b{font-family:var(--fh);color:var(--blue)}
+.me{color:#fffaeb;font-weight:700;font-size:14px;margin-left:4px}
+.login{max-width:460px;margin:60px auto}
+.login form{display:flex;gap:10px;margin-top:16px}
+.login .inp{flex:1;font-size:20px;letter-spacing:.15em;text-align:center}
+.login .err{margin-top:12px;color:var(--red);font-weight:700}
 .demobar{background:#a3271c;color:#fff;text-align:center;padding:9px 16px;font-size:15px;line-height:1.5}
 .demobar b{font-weight:800}
 .lastfb{border:1.5px solid var(--blue-line);background:var(--blue-bg);border-radius:11px;padding:11px 14px;margin:0 0 12px;font-size:14.5px;color:#2b3a52}
@@ -558,10 +563,13 @@ const R = {on:false, ready:false, url:'', key:'', role:'', ver:{}, last:{}, logs
   try{
     const clear = () => history.replaceState(null, '', location.pathname + location.search);
     const h = new URLSearchParams(location.hash.slice(1));
+    /* 메일 링크: #s=웹앱ID (사번은 화면에서 입력). 예전 형식 #k=키&s=ID 도 받는다(발송기 등) */
     if (location.hash === '#off'){ localStorage.removeItem(CONN); clear(); }
-    else if (h.get('k') && h.get('s')){ localStorage.setItem(CONN, JSON.stringify({k:h.get('k'), s:h.get('s')})); clear(); }
+    else if (h.get('s')){ const old = JSON.parse(localStorage.getItem(CONN) || 'null') || {}; const k = h.get('k') || (old.s === h.get('s') ? old.k : ''); localStorage.setItem(CONN, JSON.stringify({k, s:h.get('s')})); clear(); }
     const c = JSON.parse(localStorage.getItem(CONN) || 'null');
-    if (c && c.k && /^[\w-]+$/.test(c.s || '')){ R.on = true; R.key = c.k; R.url = 'https://script.google.com/macros/s/' + c.s + '/exec'; }
+    if (c && /^[\w-]+$/.test(c.s || '')){ R.on = true; R.key = c.k || ''; R.url = 'https://script.google.com/macros/s/' + c.s + '/exec'; }
+    /* 연결 정보가 없으면: 내 PC 파일로 연 화면과 #demo만 예시 데이터, 웹에서 그냥 연 주소는 안내만 */
+    R.noConn = !R.on && location.protocol !== 'file:' && location.hash !== '#demo';
   }catch(e){}
 })();
 function srvSplit(st){
@@ -579,7 +587,9 @@ function srvJoin(m){
   Object.keys(m).filter(k => k.indexOf('team:') === 0).forEach(k => { const n = k.slice(5), s = JSON.parse(m[k]); a.items.push(...(s.items || [])); TEAM_F.forEach(f => { if (s[f] !== undefined) a[f][n] = s[f]; }); });
   return core;
 }
-const srvMine = k => R.role === 'admin' || k !== 'core';
+/* 저장할 수 있는 조각: 관리는 모두, 팀장은 서버가 알려 준 자기 팀만 (서버도 같은 규칙으로 막는다) */
+const myTeams = () => (R.user && R.user.teams) || [];
+const srvMine = k => R.role === 'admin' || (k !== 'core' && (!myTeams().length || myTeams().includes(k.slice(5))));
 function srvChanged(){ const cur = srvSplit(S); return {cur, keys:Object.keys(cur).filter(k => srvMine(k) && cur[k] !== R.last[k])}; }
 const whoAmI = () => (R.role === 'admin' ? '관리' : '팀장') + '/' + ((S && (R.role === 'admin' ? S.inTeam : S.roleTeam)) || '');
 async function srvCall(op, args){
@@ -640,7 +650,7 @@ async function srvPoll(){
 async function srvBoot(){
   srvState('load');
   const d = await srvCall('get', {have:{}});
-  R.role = d.role;
+  R.role = d.role; R.user = d.user || null;
   d.slices.forEach(x => { R.ver[x.k] = x.ver; R.last[x.k] = x.json; });
   let cached = null; try{ cached = JSON.parse(localStorage.getItem(LS + '-srv') || 'null'); }catch(e){}
   if (!R.last.core){
@@ -655,7 +665,7 @@ async function srvBoot(){
   }
   const names = S.teams.map(t => t.name);
   if (!names.includes(S.roleTeam)) S.roleTeam = names[0] || ''; if (!names.includes(S.inTeam)) S.inTeam = names[0] || '';
-  if (R.role === 'input'){ S.role = 'lead'; const me = myTeam(); S.roleTeam = names.includes(me) ? me : ''; }
+  if (R.role === 'input'){ S.role = 'lead'; const mt = myTeams().filter(n => names.includes(n)); S.roleTeam = mt.includes(S.roleTeam) ? S.roleTeam : (mt[0] || ''); }
   if (!S.md) S.md = {};
   R.ready = true;
 }
@@ -828,7 +838,9 @@ function vTop(){
         <option value="owner" ${S.role==='owner'?'selected':''}>주인팀장</option>
         <option value="lead" ${S.role==='lead'?'selected':''}>팀장</option>
       </select>
-      ${isLead() ? `<select data-ch="roleTeam" aria-label="내 팀">${S.roleTeam ? '' : '<option value="" selected>내 팀 고르기</option>'}${S.teams.map(t => `<option ${t.name===S.roleTeam?'selected':''}>${esc(t.name)}</option>`).join('')}</select>` : ''}
+      ${isLead() ? (R.role === 'input' && myTeams().length ? (myTeams().length > 1 ? `<select data-ch="roleTeam" aria-label="내 팀">${myTeams().map(n => `<option ${n===S.roleTeam?'selected':''}>${esc(n)}</option>`).join('')}</select>` : `<span class="pill on">${esc(S.roleTeam)}</span>`)
+        : `<select data-ch="roleTeam" aria-label="내 팀">${S.roleTeam ? '' : '<option value="" selected>내 팀 고르기</option>'}${S.teams.map(t => `<option ${t.name===S.roleTeam?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`) : ''}
+      ${R.user ? `<span class="me">${esc(R.user.name)}님</span><button class="btn sm ghost" data-act="logout">로그아웃</button>` : ''}
       ${R.on ? '<span class="sync-slot"></span>' : '<button class="btn sm ghost" data-act="reset">처음 상태로</button>'}
     </div></div></header>`;
 }
@@ -1387,6 +1399,7 @@ const A = {
   printed(){ const a = S.active; if (a.printed){ a.printed = ''; log('출력 완료 표시 해제'); } else { a.printed = stamp(); log('본부미팅 자료 출력 완료로 표시'); toast('출력 완료로 표시했습니다'); } },
   noteAdd(){ (S.active.notes = S.active.notes || []).push({id:uid(), team:S.inTeam, text:''}); },
   noteDel(d){ S.active.notes = (S.active.notes || []).filter(x => x.id !== d.id); },
+  logout(){ try{ const c = JSON.parse(localStorage.getItem(CONN) || '{}'); c.k = ''; localStorage.setItem(CONN, JSON.stringify(c)); localStorage.removeItem(LS + '-srv'); }catch(e){} location.reload(); return false; },
   reset(){ if (R.on) return false; try{ localStorage.removeItem(LS); }catch(e){} boot(); toast('처음 상태로 되돌렸습니다'); },
   stg(d){ const i = +d.i; S.ui.stg = S.ui.stg === i ? null : i; },
   resv(d){ const a = S.active, i = +d.i, nm = stT(i) + ' ' + MAILS[STAGES[i].mail]; a.resv = a.resv || {};
@@ -1498,10 +1511,8 @@ document.addEventListener('change', e => {
   if (d.ch === 'role'){ if (R.role === 'input'){ el.value = 'lead'; return; } S.role = el.value; S.ui.hd = ''; }
   else if (d.ch === 'clock'){ S.set.clock = el.value; log('단계 기준 변경: ' + (el.value === 'real' ? '실제 시계 따르기' : '직접 넘기기')); tick(); }
   else if (d.ch === 'roleTeam'){
-    /* 팀장 키: 처음 고른 팀을 내 팀으로 기억하고, 다른 팀으로 바꿀 때는 한 번 묻는다 (사업부장 이상은 관리 키라 묻지 않음) */
-    if (R.role === 'input'){ const me = myTeam();
-      if (!me || !S.teams.some(t => t.name === me)) setMyTeam(el.value);
-      else if (el.value !== me && !confirm(el.value + ' 팀 안건을 고치게 됩니다. 내 팀(' + me + ')이 아닙니다. 계속할까요?')){ el.value = S.roleTeam; return; } }
+    /* 팀장 사번: 서버가 알려 준 자기 팀 사이에서만 바꾼다 */
+    if (R.role === 'input' && myTeams().length && !myTeams().includes(el.value)){ el.value = S.roleTeam; return; }
     S.roleTeam = el.value; S.ui.err = ''; }
   else if (d.ch === 'inTeam'){ S.inTeam = el.value; S.ui.err = ''; }
   else if (d.ch === 'fbTeam'){ S.ui.fbTeam = el.value; }
@@ -1542,10 +1553,32 @@ document.addEventListener('paste', e => { if (e.target && e.target.id === 'tr') 
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.in === 'q'){ render(); } if (e.key === 'Escape' && S.ui.paper){ S.ui.paper = false; render(); } });
 document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.tg; if (k){ S.ui[k] = e.target.open; save(); } }, true);
 const msgBox = m => '<main class="wrap"><div class="sheet"><p style="padding:48px 16px;text-align:center">' + esc(m) + '</p></div></main>';
-if (R.on){
-  document.getElementById('app').innerHTML = msgBox('구글 시트에서 불러오는 중입니다…');
-  srvBoot().then(() => { tick(); render(); srvState('saved'); setInterval(srvPoll, 60000); })
-    .catch(e => { R.err = e.message; srvState('boot'); document.getElementById('app').innerHTML = msgBox('불러오지 못했습니다: ' + e.message); });
+/* 사번 로그인 화면 */
+const brandBar = '<header class="top"><div class="top-in"><div class="brand">본부의제 <em>보드</em><small>주간 본부미팅 아젠다</small></div></div></header>';
+function vLogin(err){
+  return brandBar + `<main class="wrap"><div class="sheet login"><h2>로그인</h2><p class="lead">사번을 입력해 주세요. 이 브라우저가 기억해서 다음부터는 바로 열립니다.</p>
+    <form id="loginForm"><input id="sabun" class="inp" inputmode="numeric" autocomplete="username" placeholder="사번 7자리" aria-label="사번" maxlength="12"><button class="btn submit" type="submit">들어가기</button></form>
+    <div class="err" role="alert">${esc(err || '')}</div></div></main>`;
+}
+function startServer(){
+  document.getElementById('app').innerHTML = brandBar + msgBox('불러오는 중입니다…');
+  srvBoot().then(() => { tick(); render(); srvState('saved'); if (!R.poll) R.poll = setInterval(srvPoll, 60000); })
+    .catch(e => {
+      const bad = /사번|키가|로그인이 막혀/.test(e.message);
+      if (bad){ R.key = ''; try{ const c = JSON.parse(localStorage.getItem(CONN) || '{}'); c.k = ''; localStorage.setItem(CONN, JSON.stringify(c)); }catch(x){} showLogin(e.message); return; }
+      R.err = e.message; srvState('boot'); document.getElementById('app').innerHTML = brandBar + msgBox('불러오지 못했습니다: ' + e.message); });
+}
+function showLogin(err){
+  document.getElementById('app').innerHTML = vLogin(err);
+  const f = document.getElementById('loginForm'), i = document.getElementById('sabun'); i.focus();
+  f.addEventListener('submit', ev => { ev.preventDefault(); const v = i.value.replace(/\s/g, ''); if (!v) return;
+    R.key = v; try{ const c = JSON.parse(localStorage.getItem(CONN) || '{}'); c.k = v; localStorage.setItem(CONN, JSON.stringify(c)); }catch(x){}
+    startServer(); });
+}
+if (R.on && !R.key) showLogin('');
+else if (R.on) startServer();
+else if (R.noConn){
+  document.getElementById('app').innerHTML = brandBar + msgBox('메일로 받은 취합링크로 접속해 주세요. 링크를 열면 사번으로 로그인합니다.');
 } else {
   S = load(); if (!S) boot();
   S.ui.pend = null;
