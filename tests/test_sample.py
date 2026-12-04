@@ -134,7 +134,7 @@ async def main():
         ck('32 월 08:00이 되면 4단계 출력과 본부미팅으로 따라감', await ev('S.tab') == 'mtg' and await pg.locator('.sheet h2').inner_text() == '4. 출력과 본부미팅' and '주인팀장 주인팀장' in await pg.locator('.sheet').inner_text())   # 예시 데이터는 주인팀장 이름 자리에 '주인팀장'이 들어 있다
         ck('33 수정한 팀 안내: 주인팀장과 소통 후 해당 팀장이 출력', '최종 공지 뒤에 고친 팀: 나팀' in await pg.locator('.sheet').inner_text() and '해당 팀장이 직접 출력' in await pg.locator('.sheet').inner_text())
         await pg.click('[data-act=paper]'); await w(); ptxt = await pg.locator('.paper').inner_text(); await pg.keyboard.press('Escape'); await w()
-        ck('34 한 장 보기: 코멘트 반영, 뺀 안건 빠짐, 사업부별 점검 현황 표시', '목표 2안으로 보고 (예시)' in ptxt and '예시 협력사 11' not in ptxt and '사업부별 점검 완료 1 / 4' in ptxt and '수정본: 홍보 일정 11/24로 변경' in ptxt)
+        ck('34 보고서 보기: 최종본 표시, 코멘트 반영, 뺀 안건 빠짐, 고친 내용 반영', '목표 2안으로 보고 (예시)' in ptxt and '예시 협력사 11' not in ptxt and '최종본' in ptxt and '제출 팀' in ptxt and '수정본: 홍보 일정 11/24로 변경' in ptxt)
         await pg.click('[data-act=printed]'); await w()
         ck('35 출력 완료로 표시', '출력 완료' in await pg.locator('.sheet .state').first.inner_text() and '출력 완료, 미팅 요약 0건' in await pg.locator('.ph').nth(3).inner_text())
         ck('36 4단계에는 피드백 관리 칸 대신 월 08:00 최종 완료 공유 메일만', await pg.locator('.fb').count() == 0 and await pg.locator('[data-act=fbMode],[data-act=fbSet],[data-act=fbAll]').count() == 0 and await pg.locator('.mbox > summary b').all_inner_texts() == ['월 08:00 최종 완료 공유'] and await pg.locator('text=연속관리').count() == 0)
