@@ -11,10 +11,12 @@ async def main():
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto((ROOT / 'dist/index.html').as_uri()); await pg.wait_for_timeout(600)
         ok = []
-        ok.append(('4단계가 보임', await pg.locator('.ph').count() == 4))
+        ok.append(('2단계가 보임', await pg.locator('.ph').count() == 2))
+        ok.append(('사업부별 O/X 현황판', await pg.locator('.oxb').count() == 1))
         ok.append(('현황판 18팀', await pg.locator('.tb').count() == 18))
-        for k in ['chk', 'pub', 'mtg']:
+        for k in ['mtg']:
             await pg.click(f'.ph[data-k={k}]'); await pg.wait_for_timeout(150)
+        ok.append(('출력 화면에 보고서', await pg.locator('.rpt').count() == 1))
         await pg.click('[data-act=trSample]'); await pg.wait_for_timeout(200)
         ok.append(('예시 녹취록에서 요약이 올라옴', await pg.locator('.nt').count() >= 1))
         while await pg.evaluate('S.active.stage') < 5: await pg.click('[data-act=next]'); await pg.wait_for_timeout(40)
