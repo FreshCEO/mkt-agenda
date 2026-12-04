@@ -13,3 +13,6 @@ secrets/
 __pycache__/
 *.png
 node_modules/
+
+# 2차 보고 첨부(실제 내용)
+docs/2차보고_첨부/
