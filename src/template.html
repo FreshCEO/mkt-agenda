@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>본부의제 보드 (테스트 v4.1)</title>
+<title>본부의제 보드 v5</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /*__FONT__*/
@@ -467,11 +467,11 @@ const D = /*__DATA__*/null;
 const CONF = (D && D.conf) || {};
 /* 본부 이름: 공개 화면 파일에는 예시 이름만 있고, 실제 이름은 서버 설정(S.set.unit)에 둔다 */
 const unitName = () => (typeof S !== 'undefined' && S && S.set && S.set.unit) || CONF.unit || '';
-const LS = 'hq-agenda-test-v41';
+const LS = 'hq-agenda-test-v41';   // v5에서도 그대로(바꾸면 각자 브라우저의 로그인 기억이 지워짐)
 const TYPES = ['보고','자문 요청','의사결정 필요','이슈'];
 const KINDS = ['지시','확인 요청','전달'];
 const STAGES = [
-  {t:'화 09:00', n:'새 주차 열림', d:['지난 주를 히스토리로 보관하고, 지난 주에 쓴 내용을 입력 칸에 그대로 채웁니다.']},
+  {t:'화 10:00', n:'새 주차 열림', d:['지난 주를 히스토리로 보관하고, 지난 주에 쓴 내용을 입력 칸에 그대로 채웁니다.']},
   {t:'금 10:00', n:'안건 기입 마감', d:['각 팀장의 안건 기입을 마감합니다. 미제출 팀에 리마인드 2차가 자동으로 갑니다.']},
   {t:'금 12:00', n:'사업부별 점검 마감', d:['각 사업부장, 센터장이 사업부 안건의 최종 점검을 마칩니다.']},
   {t:'금 14:00', n:'1차 완료 공유', d:['취합된 본부의제를 사업부장, 센터장께 1차로 공유하고 월 07시까지 회신을 받습니다.']},
@@ -483,14 +483,14 @@ const LAST = STAGES.length - 1;
 const PH = [
   {id:'in', n:'안건 기입', who:'각 팀장', cur:[0], strip:[0,1]},
   {id:'chk', n:'사업부별 점검', who:'사업부장, 센터장', cur:[1], strip:[1,2]},
-  {id:'pub', n:'최종 공지', who:'주인팀장', cur:[2,3], strip:[2,3]},
+  {id:'pub', n:'1차 완료 공유', who:'주인팀장', cur:[2,3], strip:[2,3]},
   {id:'mtg', n:'출력과 본부미팅', who:'주인팀장', cur:[4,5], strip:[4,5]}
 ];
 const phOf = st => Math.max(0, PH.findIndex(p => p.cur.includes(st)));
 const nowTab = () => PH[phOf(S.active.stage)].id;
 /* 금요일 세 시각은 설정에서 바꾼다. o는 미팅 월요일 기준 날짜 차이 */
 const DEF_T = {1:{o:-3,h:'10:00'}, 2:{o:-3,h:'12:00'}, 3:{o:-3,h:'14:00'}};
-const FIX_T = {0:{o:-6,h:'09:00'}, 4:{o:0,h:'08:00'}, 5:{o:0,h:'09:00'}};
+const FIX_T = {0:{o:-6,h:'10:00'}, 4:{o:0,h:'08:00'}, 5:{o:0,h:'09:00'}};
 /* 매주 자동 메일 5통. o는 미팅 월요일 기준 날짜 차이. 새 주차가 열리면 모두 자동 예약되고, 필요하면 화면에서 그 주만 보류한다 */
 const MQ = [
   {id:'open',  n:'취합 요청',      o:-6, h:'10:00', kind:'open',   ph:'in'},
@@ -847,7 +847,7 @@ function vTop(){
   const isPh = PH.some(p => p.id === S.tab), tabs = [['now','이번 주'], ['history','히스토리']];
   if (canManage()) tabs.push(['settings','설정']);
   return `<header class="top"><div class="top-in">
-    <div class="brand">본부의제 <em>보드</em><small>${esc(unitName())} 주간 아젠다 (테스트 v4.1)</small></div>
+    <div class="brand">본부의제 <em>보드</em><small>${esc(unitName())} 주간 본부미팅 아젠다 · v5</small></div>
     <nav class="tabs" role="tablist" aria-label="메뉴">${tabs.map(([k,n]) => `<button class="tab" role="tab" aria-selected="${k === 'now' ? isPh : S.tab === k}" data-act="${k === 'now' ? 'now' : 'tab'}" data-k="${k}">${n}</button>`).join('')}</nav>
     <div class="who"><span>보는 사람</span>
       <select data-ch="role" aria-label="보는 사람" ${R.role === 'input' ? 'disabled' : ''}>
@@ -1573,7 +1573,7 @@ const A = {
 function importFile(file){
   if (!file) return;
   const r = new FileReader();
-  r.onload = () => { try{ const o = JSON.parse(r.result); if (!o || o.v !== 3 || o.rev !== 4 || !o.active || !Array.isArray(o.weeks)) throw 0; S = o; S.tab = 'settings'; S.view = S.active.label; log('데이터 가져오기: ' + file.name); render(); toast('가져왔습니다. ' + S.active.label + ' 진행 중'); }catch(e){ toast('이 화면(v4.1)에서 내보낸 파일이 아니어서 가져오지 못했습니다'); } };
+  r.onload = () => { try{ const o = JSON.parse(r.result); if (!o || o.v !== 3 || o.rev !== 4 || !o.active || !Array.isArray(o.weeks)) throw 0; S = o; S.tab = 'settings'; S.view = S.active.label; log('데이터 가져오기: ' + file.name); render(); toast('가져왔습니다. ' + S.active.label + ' 진행 중'); }catch(e){ toast('이 보드에서 내보낸 파일이 아니어서 가져오지 못했습니다'); } };
   r.readAsText(file);
 }
 function readTranscript(file, enc){
@@ -1644,7 +1644,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.da
 document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.tg; if (k){ S.ui[k] = e.target.open; save(); } }, true);
 const msgBox = m => '<main class="wrap"><div class="sheet"><p style="padding:48px 16px;text-align:center">' + esc(m) + '</p></div></main>';
 /* 사번 로그인 화면 */
-const brandBar = '<header class="top"><div class="top-in"><div class="brand">본부의제 <em>보드</em><small>주간 본부미팅 아젠다</small></div></div></header>';
+const brandBar = '<header class="top"><div class="top-in"><div class="brand">본부의제 <em>보드</em><small>주간 본부미팅 아젠다 · v5</small></div></div></header>';
 function vLogin(err){
   return brandBar + `<main class="wrap"><div class="sheet login"><h2>로그인</h2><p class="lead">사번을 입력해 주세요. 이 브라우저가 기억해서 다음부터는 바로 열립니다.</p>
     <form id="loginForm"><input id="sabun" class="inp" inputmode="numeric" autocomplete="username" placeholder="사번 7자리" aria-label="사번" maxlength="12"><button class="btn submit" type="submit">들어가기</button></form>

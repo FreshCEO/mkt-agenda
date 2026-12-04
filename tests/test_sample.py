@@ -42,7 +42,7 @@ async def main():
 
         # ---- 구조와 일정 ----
         ck('01 제목용 서체 적용', await ev("document.fonts.check('700 20px \"Gmarket Sans\"')"))
-        ck('02 사업부장 일정대로 4단계: 안건 기입, 사업부별 점검, 최종 공지, 출력과 본부미팅', await pg.locator('.ph .nm').all_inner_texts() == ['안건 기입', '사업부별 점검', '최종 공지', '출력과 본부미팅'])
+        ck('02 사업부장 일정대로 4단계: 안건 기입, 사업부별 점검, 최종 공지, 출력과 본부미팅', await pg.locator('.ph .nm').all_inner_texts() == ['안건 기입', '사업부별 점검', '1차 완료 공유', '출력과 본부미팅'])
         tm = await pg.locator('.ph .tm').all_inner_texts()
         ck('03 단계별 시각과 담당: 금 10시 각 팀장, 12시 사업부장과 센터장, 14시 1차 공유, 월 8시 전 출력', tm == ['금 10:00까지, 각 팀장', '금 12:00까지, 사업부장, 센터장', '금 14:00까지, 주인팀장', '월 08:00 전 출력, 주인팀장'], tm)
         ck('04 처음에는 1단계가 열려 있고 단계마다 한 줄 현황', await pg.locator('.sheet h2').inner_text() == '1. 안건 기입' and '제출 14/18팀, 미제출 4팀' in await pg.locator('.ph').nth(0).inner_text() and '점검 완료 0/4 사업부' in await pg.locator('.ph').nth(1).inner_text() and '출력 전, 미팅 요약 0건' in await pg.locator('.ph').nth(3).inner_text() and '입력 마감 11/20(금) 10:00' in await pg.locator('.flow-h').inner_text())
@@ -205,7 +205,7 @@ async def main():
         await ev("window.__now = '2026-11-20T12:05:00'; beat();"); await w()
         still = await ev("document.activeElement && document.activeElement.dataset.in"); val = await pg.locator('.draft textarea.one').input_value(); tst = await pg.locator('.toast').inner_text()
         await pg.locator('.sheet h2').click(); await w(400)
-        ck('55 글을 쓰는 중에 시점이 넘어가도 화면을 바꾸지 않고, 입력을 마치면 반영', still == 'detail' and '쓰는 중' in val and '입력을 마치면' in tst and await ev('S.active.stage') == 2 and await pg.locator('.ph.now .nm').inner_text() == '최종 공지', (still, tst))
+        ck('55 글을 쓰는 중에 시점이 넘어가도 화면을 바꾸지 않고, 입력을 마치면 반영', still == 'detail' and '쓰는 중' in val and '입력을 마치면' in tst and await ev('S.active.stage') == 2 and await pg.locator('.ph.now .nm').inner_text() == '1차 완료 공유', (still, tst))
         await ev("window.__now = '2026-11-23T08:10:00'; beat();"); await w(); s4 = await ev('S.active.stage')
         await ev("window.__now = '2026-11-24T09:05:00'; beat();"); await w()
         ck('56 실제 시계: 월 08:10 출력 시점, 화 09:05에 다음 주차가 열림', s4 == 4 and await ev('S.active.label') == '11월 5주' and await ev('S.tab') == 'in')
