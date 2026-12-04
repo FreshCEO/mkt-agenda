@@ -1573,6 +1573,8 @@ function showLogin(err){
     R.key = v; try{ const c = JSON.parse(localStorage.getItem(CONN) || '{}'); c.k = v; localStorage.setItem(CONN, JSON.stringify(c)); }catch(x){}
     startServer(); });
 }
+/* 같은 탭에서 주소 뒤(#s=…)만 바꿔 붙여 넣어도 연결 정보를 다시 읽는다 */
+window.addEventListener('hashchange', () => { if (/[#&](s|k)=|#off|#demo/.test(location.hash)) location.reload(); });
 if (R.on && !R.key) showLogin('');
 else if (R.on) startServer();
 else if (R.noConn){
