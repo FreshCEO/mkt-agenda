@@ -80,6 +80,8 @@ async def main():
         await w()
         rpt = await pg.locator('.rpt').inner_text()
         ck('15 보고서가 화면에 바로: 확인 필요 유형별 묶음, 사업부장 코멘트 반영, 뺀 안건 빠짐', '본부장님 확인 필요' in rpt and '사업부장 코멘트: 목표 2안으로 보고 (예시)' in rpt and '예시 협력사 11' not in rpt and '1차 취합본' in rpt)
+        tt = await ev("[tidyTitle('예시 자문 : 12/4 (금) 9:00~'), tidyTitle('예시 대상자 발생으로 보고 드리겠습니다.(담당)'), tidyTitle('예시 회의(매주 월요일) 및 자문'), tidyTitle('예시 교체판매 진행의 건 - 1차 자문 완료 후 대기'), tidyTitle('가'.repeat(40)).length]")
+        ck('15-1 확인 필요 표 제목 정리: 괄호·콜론 뒤·끝말 걷고 31자 이내', tt == ['예시 자문', '예시 대상자 발생', '예시 회의 및 자문', '예시 교체판매 진행의 건', 31], tt)
         await pg.select_option('[data-ch=role]', 'lead'); await pg.select_option('[data-ch=roleTeam]', '카팀'); await w()
         ck('22 팀장 화면: 보고서는 보이고 메일·설정·시점 버튼 없음', await pg.locator('.rpt').count() == 1 and await pg.locator('.mbox').count() == 0 and await pg.locator('.top .tab').all_inner_texts() == ['이번 주', '히스토리'] and await pg.locator('[data-act=next]').count() == 0)
         await ph('in'); ck('23 팀장 화면 1단계: 본인 입력만 (제출 버튼 위아래 2개)', await pg.locator('.tb').count() == 0 and await pg.locator('[data-act=submit]').count() == 2 and await pg.locator('.draft textarea.one').count() >= 1)
