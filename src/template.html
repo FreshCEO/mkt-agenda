@@ -1208,7 +1208,7 @@ function vMtg(){
     <section class="blk" style="margin-top:6px"><div class="row"><h3>본부미팅 보고서</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span><span class="sp"></span><button class="btn pri" data-act="paper">인쇄 / PDF 저장</button>${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
       <div class="rpt">${reportHtml(a.label, a.stage >= 4)}</div>
       <div class="note" style="margin-top:10px">최종 공유 뒤에 수정이 생긴 팀은 주인팀장과 소통한 뒤 해당 팀장이 직접 출력합니다.${fixT.length ? ' 최종 공유 뒤에 고친 팀: ' + esc(fixT.join(', ')) : ''}</div></section>
-    <section class="blk"><div class="row"><h3>본부미팅 주요 내용</h3><span class="small mute">다음 주차가 열리면 히스토리에서 해당 팀 칸 오른쪽에 들어갑니다</span></div>`;
+    <section class="blk"><div class="row"><h3>${esc(a.label)}차 본부미팅 결과</h3><span class="small mute">다음 주차가 열리면 히스토리에서 해당 팀 칸 오른쪽에 들어갑니다</span></div>`;
   if (canManage()) h += `<div class="card form" style="margin-top:10px">
       <div class="filebox" style="margin-top:0"><button class="btn sm dark" data-act="pick">녹취록 파일 고르기</button><button class="btn sm" data-act="trSample">예시 녹취록으로 해보기</button><input type="file" id="trFile" accept=".txt,.md,.srt,.vtt,.csv,text/plain" hidden>
         <span class="small mute">${S.ui.trName ? '넣은 자료: ' + esc(S.ui.trName) + ' (' + (S.ui.tr || '').length.toLocaleString() + '자)' : 'txt, md, srt, vtt 파일을 고르거나 아래 칸에 붙여넣으면 팀별 문장을 뽑아 아래 요약에 올립니다'}</span></div>

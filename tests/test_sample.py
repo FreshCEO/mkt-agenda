@@ -96,7 +96,7 @@ async def main():
         ck('26-2 1차·최종 공유 메일 본문은 디자인 보고서(HTML)', '본부장님 확인 필요' in (await ev("mailOf('rep1').html")) and '최종본' in (await ev("mailOf('final').html")))
         bold = html.count('font-weight:700">')
         ck('28 서식: ■ 분류 제목, N) 줄, ① 줄은 굵게', 'font-weight:700">■ 중점과제</div>' in html and any(('font-weight:700">' + x) in html for x in ['1) 과제 A', '2) 과제 A']) and bold >= 20, bold)
-        ck('29 출력과 본부미팅 화면에는 메일 칸 없음 (메일은 정해진 시각에 자동 발송)', await pg.locator('.sheet .mbox').count() == 0 and await pg.locator('.rpt').count() == 1)
+        ck('29 출력과 본부미팅 화면에는 메일 칸 없음 (메일은 정해진 시각에 자동 발송)', await pg.locator('.sheet .mbox').count() == 0 and await pg.locator('.rpt').count() == 1 and '11월 4주차 본부미팅 결과' in await pg.locator('.sheet h3').all_inner_texts())
         await to(3)
         await ph('in'); await pg.locator('.tb', has_text='나팀').click(); await w()
         await pg.locator('.draft textarea.one').fill('수정본: 홍보 일정 11/24로 변경'); await pg.click('[data-act=submit]'); await w()
