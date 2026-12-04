@@ -352,7 +352,14 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 
 /* ===== v4 시간 흐름대로: 4단계 ===== */
 .wrap.util{padding-top:26px}
-.phs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 12px}
+.phs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr) minmax(0,1fr);gap:12px;margin:14px 0 12px}
+.oxb{border-radius:18px;padding:10px 14px;background:var(--ivory);box-shadow:0 0 0 1.5px rgba(176,140,60,.38),0 8px 16px -8px rgba(120,84,20,.35);font-size:13px}
+.oxh{display:flex;gap:10px;align-items:baseline;margin-bottom:4px}.oxh b{font-family:var(--fh);font-size:15px}.oxh span{font-size:12.5px;color:var(--mute);font-weight:600}
+.oxr{display:grid;grid-template-columns:112px 38px minmax(0,1fr);gap:6px;align-items:start;padding:4px 0;border-top:1px dashed var(--line2)}
+.oxd{font-weight:700;color:var(--text);white-space:nowrap}.oxn{font-weight:700;color:#a3352b;font-variant-numeric:tabular-nums}.oxn.all{color:#1f6b3a}
+.oxs{display:flex;flex-wrap:wrap;gap:4px 10px}.ox{white-space:nowrap;color:var(--text);font-weight:600}.ox b{display:inline-block;width:15px;font-weight:800}.ox.o b{color:#1f6b3a}.ox.x{color:var(--mute);font-weight:500}.ox.x b{color:#c0463c}
+.rpt>div{margin:0 auto}
+.rpt{background:#fff;border-radius:12px;padding:22px;box-shadow:0 0 0 1px var(--line2);overflow-x:auto;margin-top:12px}
 .ph{position:relative;text-align:left;border:0;border-radius:18px;padding:14px 16px 12px;background:var(--ivory);box-shadow:0 0 0 1.5px rgba(176,140,60,.38),0 8px 16px -8px rgba(120,84,20,.35);display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center}
 .ph .no{grid-row:1 / span 2;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-family:var(--fh);font-weight:700;font-size:18px;background:var(--raise);color:var(--brown);padding-top:3px}
 .ph .nm{font-family:var(--fh);font-weight:700;font-size:17px;color:var(--text);line-height:1.3}
@@ -421,6 +428,7 @@ details.dn{margin-top:18px}
 details.dn > summary{cursor:pointer;font-family:var(--fh);font-size:15px;font-weight:700;color:var(--mute)}
 @media (max-width:860px){
   .phs{grid-template-columns:1fr 1fr}
+  .oxb{grid-column:1 / -1;order:3}
   .ck{grid-template-columns:24px minmax(0,1fr)}
   .ck-t{grid-column:1 / -1}
   .ck-t .inp{flex:1;width:auto;min-width:0}
@@ -481,12 +489,10 @@ const STAGES = [
   {t:'월 오전', n:'본부미팅', d:['미팅이 끝나면 주요 내용을 요약해 둡니다. 다음 주차가 열릴 때 히스토리에 들어갑니다.']}
 ];
 const LAST = STAGES.length - 1;
-/* 화면은 4단계. cur는 그 단계에 속하는 시점, strip은 단계 화면 위에 보여 줄 일정 */
+/* 화면은 2단계(v5): 안건 기입 → 출력과 본부미팅. 사업부별 점검은 단계가 아니라 제출 현황판(O/X)으로 본다. cur는 그 단계에 속하는 시점, strip은 단계 화면 위에 보여 줄 일정 */
 const PH = [
   {id:'in', n:'안건 기입', who:'각 팀장', cur:[0], strip:[0,1]},
-  {id:'chk', n:'사업부별 점검', who:'사업부장, 센터장', cur:[1], strip:[1,2]},
-  {id:'pub', n:'1차 완료 공유', who:'주인팀장', cur:[2,3], strip:[2,3]},
-  {id:'mtg', n:'출력과 본부미팅', who:'주인팀장', cur:[4,5], strip:[4,5]}
+  {id:'mtg', n:'출력과 본부미팅', who:'주인팀장', cur:[1,2,3,4,5], strip:[3,4,5]}
 ];
 const phOf = st => Math.max(0, PH.findIndex(p => p.cur.includes(st)));
 const nowTab = () => PH[phOf(S.active.stage)].id;
@@ -498,7 +504,7 @@ const MQ = [
   {id:'open',  n:'취합 요청',      o:-6, h:'10:00', kind:'open',   ph:'in'},
   {id:'rem1',  n:'리마인드 1차',   o:-4, h:'15:00', kind:'remind', ph:'in'},
   {id:'rem2',  n:'리마인드 2차',   o:-3, h:'10:00', kind:'remind', ph:'in'},
-  {id:'rep1',  n:'1차 완료 공유',  o:-3, h:'14:00', kind:'report', ph:'pub'},
+  {id:'rep1',  n:'1차 완료 공유',  o:-3, h:'14:00', kind:'report', ph:'mtg'},
   {id:'final', n:'최종 완료 공유', o:0,  h:'08:00', kind:'final',  ph:'mtg'}
 ];
 const mqOf = id => MQ.find(m => m.id === id);
@@ -863,12 +869,10 @@ function vTop(){
       ${R.on ? '<span class="sync-slot"></span>' : '<button class="btn sm ghost" data-act="reset">처음 상태로</button>'}
     </div></div></header>`;
 }
-const phTime = i => i === 0 ? stT(1) + '까지' : i === 1 ? stT(2) + '까지' : i === 2 ? stT(3) + '까지' : '월 ' + stAt(4).h + ' 전 출력';
+const phTime = i => i === 0 ? stT(1) + '까지' : '월 ' + stAt(4).h + ' 최종 공유';
 function phFact(i){
   const a = S.active, ms = missOf(a.label), org = S.set.org || [];
   if (i === 0) return '제출 ' + (ms.total - ms.none.length) + '/' + ms.total + '팀' + (ms.none.length ? ', 미제출 ' + ms.none.length + '팀' : '');
-  if (i === 1) return '점검 완료 ' + org.filter(o => (a.fin || {})[o.head]).length + '/' + org.length + ' 사업부';
-  if (i === 2) return (a.resv || {}).rep1 ? '1차 공유 자동 발송 예정' : a.stage >= 3 ? '1차 공유 시각 지남' : '1차 공유 보류';
   const n = (a.notes || []).filter(x => (x.text || '').trim()).length;
   return (a.printed ? '출력 완료' : '출력 전') + ', 미팅 요약 ' + n + '건';
 }
@@ -876,11 +880,18 @@ function vStrip(p){
   const a = S.active, rs = a.resv || {};
   return `<div class="strip" aria-label="이 단계의 일정">${p.strip.map(i => `<span class="pt ${i < a.stage ? 'done' : ''} ${i === a.stage ? 'now' : ''}"><b>${stT(i)}</b>${STAGES[i].n}${STAGES[i].mail && canManage() ? `<i class="mb ${rs[i] ? 'on' : ''}">${rs[i] ? '예약됨' : '메일'}</i>` : ''}</span>`).join('<span class="ar"></span>')}</div>`;
 }
+/* 사업부별 제출 현황판: 사업부(사업부장)마다 팀을 O(제출) / X(미제출)로. 리마인드·미완료 부서 공유는 메일이 자동으로 한다 */
+function vOX(){
+  const a = S.active, org = S.set.org || [], heads = org.map(o => o.head).concat(S.teams.map(t => t.head).filter(h => !org.some(o => o.head === h))).filter((h, i, x) => x.indexOf(h) === i);
+  const rows = heads.map(h => ({h, div: orgOf(h).div || '', ts: S.teams.filter(t => (t.head || '') === (h || ''))})).filter(r => r.ts.length);
+  return `<div class="oxb" aria-label="사업부별 제출 현황"><div class="oxh"><b>사업부별 제출 현황</b><span>O 제출 · X 미제출</span></div>
+    ${rows.map(r => { const n = r.ts.filter(t => a.subs[t.name]).length; return `<div class="oxr"><span class="oxd">${esc(r.div ? r.div + ' ' : '')}${esc(r.h || '미지정')}</span><span class="oxn ${n === r.ts.length ? 'all' : ''}">${n}/${r.ts.length}</span><span class="oxs">${r.ts.map(t => `<span class="ox ${a.subs[t.name] ? 'o' : 'x'}"><b>${a.subs[t.name] ? 'O' : 'X'}</b>${esc(t.name)}</span>`).join('')}</span></div>`; }).join('')}</div>`;
+}
 function vWeek(){
   const a = S.active, real = S.set.clock === 'real', cur = phOf(a.stage);
   return `<section class="flow" aria-label="이번 주 진행">
     <div class="flow-h"><b>${esc(a.label)} 본부의제</b><span>본부미팅 ${fmt(a.meeting)}, 입력 마감 ${fmt(deadline())} ${dlT()}</span></div>
-    <div class="phs" role="tablist" aria-label="진행 단계">${PH.map((p,i) => `<button class="ph ${i < cur ? 'done' : ''} ${i === cur ? 'now' : ''}" role="tab" aria-selected="${S.tab === p.id}" data-act="tab" data-k="${p.id}">${i === cur ? '<i class="badge">지금</i>' : ''}<span class="no">${i+1}</span><span class="nm">${p.n}</span><span class="tm">${phTime(i)}, ${p.who}</span><span class="fx">${esc(phFact(i))}</span></button>`).join('')}</div>
+    <div class="phs" role="tablist" aria-label="진행 단계">${PH.map((p,i) => `<button class="ph ${i < cur ? 'done' : ''} ${i === cur ? 'now' : ''}" role="tab" aria-selected="${S.tab === p.id}" data-act="tab" data-k="${p.id}">${i === cur ? '<i class="badge">지금</i>' : ''}<span class="no">${i+1}</span><span class="nm">${p.n}</span><span class="tm">${phTime(i)}, ${p.who}</span><span class="fx">${esc(phFact(i))}</span></button>`).join(vOX())}</div>
     <div class="flow-f"><span>지금은 <b>${stName(a.stage)}</b> 시점입니다. ${canManage() ? STAGES[a.stage].d[0] : ''}</span><span class="sp"></span>
     ${real || !canManage() ? '' : `<button class="btn sm" data-act="prev" ${a.stage === 0 ? 'disabled' : ''}>이전 시점</button><button class="btn sm" data-act="next" ${a.stage === LAST ? 'disabled' : ''}>다음 시점</button>`}
     ${canManage() ? `<span class="clock">${real ? '실제 시계 따르는 중' : '시연: 직접 넘기기'}</span>` : ''}
@@ -1117,17 +1128,31 @@ function reportHtml(label, fin){
         <div style="font-size:14px;font-weight:700;color:${RC.ink}">${esc(mailParts(it).head)} ${TYPE_COLOR[it.type] ? badge(it.type, TYPE_COLOR[it.type]) : ''}${it.late ? ' ' + badge('마감 후 추가', '#6b5b2e') : ''}</div>
         <div style="font-size:12px;color:${RC.sub};margin:1px 0 3px">${esc(it.team)}${headOf(it) ? ' · ' + esc(headOf(it)) : ''}</div>
         ${lines(it)}${(ed[it.id] || {}).memo ? `<div style="margin-top:4px;font-size:12.5px;color:${RC.blue};font-weight:700">사업부장 코멘트: ${esc(ed[it.id].memo)}</div>` : ''}</td></tr>`;
-  const card = (n, l, c) => `<td style="width:25%;padding:0 4px"><div style="border:1px solid ${RC.line};border-radius:8px;padding:10px 8px;text-align:center;background:#fff"><div style="font-size:21px;font-weight:800;color:${c || RC.ink}">${n}</div><div style="font-size:11.5px;color:${RC.sub}">${l}</div></div></td>`;
+  /* STAR Table 스타일: 흰 카드 + 왼쪽 색 띠, 큰 숫자, 얇은 진행 막대, 표 머리줄 */
+  const pct = total ? Math.round(subN / total * 100) : 0, teamsN = new Set(inc.map(x => x.team)).size;
+  const C2 = {teal:'#0b7a72', coral:'#c8433b', green:'#26804a'};
+  const bar = (v, c) => `<div style="height:6px;background:#e9edf2;border-radius:3px;margin-top:9px;font-size:0;line-height:0"><div style="width:${Math.max(2, Math.min(100, v))}%;height:6px;background:${c};border-radius:3px"></div></div>`;
+  const kcard = (lab, big, unit, sub, c, v) => `<td style="width:25%;padding:0 5px;vertical-align:top"><div style="background:#fff;border:1px solid ${RC.line};border-left:5px solid ${c};border-radius:10px;padding:11px 13px 12px">
+      <div style="font-size:12.5px;font-weight:700;color:${RC.ink}">${lab}</div>
+      <div style="font-size:30px;font-weight:800;color:${c};line-height:1.15;margin-top:3px">${big}<span style="font-size:14px;font-weight:700;margin-left:2px">${unit}</span></div>
+      <div style="font-size:11.5px;color:${RC.sub};margin-top:2px">${sub}</div>${v == null ? '<div style="height:15px"></div>' : bar(v, c)}</div></td>`;
+  const pill = (t, bg, fg) => `<span style="display:inline-block;padding:1px 9px;border-radius:10px;font-size:11.5px;font-weight:700;background:${bg};color:${fg};white-space:nowrap">${esc(t)}</span>`;
   let h = `<div style="${F}max-width:760px;color:${RC.ink};font-size:14px">
-    <table width="100%" cellspacing="0" cellpadding="0" style="background:${RC.navy};border-radius:10px 10px 0 0"><tr><td style="padding:18px 22px;color:#fff">
-      <div style="font-size:12px;letter-spacing:.06em;opacity:.85">${esc(unitName() || '본부')} 주간 본부미팅 아젠다 · ${fin ? '최종본' : '1차 취합본'}</div>
-      <div style="font-size:23px;font-weight:800;margin-top:3px">${esc(label)}차 본부미팅 아젠다</div>
-      <div style="font-size:12.5px;opacity:.9;margin-top:3px">본부미팅 ${esc(fmt(meet))}${act ? ' · ' + esc(stamp()) + ' 기준' : ''}</div></td></tr></table>
-    <div style="background:${RC.soft};padding:12px 10px 14px;border:1px solid ${RC.line};border-top:0"><table width="100%" cellspacing="0" cellpadding="0"><tr>
-      ${card(subN + '<span style="font-size:13px;color:' + RC.sub + '"> / ' + total + '</span>', '제출 팀')}${card(inc.length, '안건')}${card(cnt('의사결정 필요') + cnt('이슈'), '의사결정·이슈', RC.red)}${card(cnt('자문 요청'), '자문 요청', RC.blue)}</tr></table></div>`;
-  if (key.length) h += `<div style="border:1px solid #f0c7c3;background:#fff7f6;border-radius:8px;padding:12px 16px;margin:14px 0 4px">
-      <div style="font-size:14px;font-weight:800;color:${RC.red};margin-bottom:6px">본부장님 확인 필요 ${key.length}건</div>
-      ${key.map(it => `<div style="font-size:13px;line-height:1.7">${badge(it.type, TYPE_COLOR[it.type])} <b>${esc(mailParts(it).head)}</b> <span style="color:${RC.sub}">${esc(it.team)}${headOf(it) ? ' · ' + esc(headOf(it)) : ''}</span></div>`).join('')}</div>`;
+    <table width="100%" cellspacing="0" cellpadding="0"><tr><td style="border-left:5px solid ${RC.navy};padding:2px 0 2px 14px">
+      <div style="font-size:12px;font-weight:700;color:${RC.sub};letter-spacing:.04em">${esc(unitName() || '본부')} 주간 본부미팅 아젠다</div>
+      <div style="font-size:24px;font-weight:800;color:${RC.navy};margin-top:2px">${esc(label)}차 본부미팅 아젠다 <span style="display:inline-block;vertical-align:4px;margin-left:4px;padding:2px 10px;border-radius:10px;font-size:12px;font-weight:700;background:${fin ? RC.navy : '#e8eef6'};color:${fin ? '#fff' : RC.navy}">${fin ? '최종본' : '1차 취합본'}</span></div>
+      <div style="font-size:12.5px;color:${RC.sub};margin-top:2px">본부미팅 ${esc(fmt(meet))}${act ? ' · ' + esc(stamp()) + ' 기준' : ''}</div></td></tr></table>
+    <table width="100%" cellspacing="0" cellpadding="0" style="margin-top:14px"><tr>
+      ${kcard('제출 팀', subN, ' / ' + total, '제출률 ' + pct + '%' + (ms.none.length ? ' · 미제출 ' + ms.none.length + '팀' : ''), RC.navy, pct)}${kcard('안건', inc.length, '건', teamsN + '개 팀에서 올라옴', C2.teal, null)}${kcard('이슈·의사결정', cnt('의사결정 필요') + cnt('이슈'), '건', '이슈 ' + cnt('이슈') + ' · 의사결정 ' + cnt('의사결정 필요'), C2.coral, null)}${kcard('자문 요청', cnt('자문 요청'), '건', '본부장님 자문 필요', C2.green, null)}</tr></table>`;
+  /* 본부장님 확인 필요: 유형별(이슈 / 자문 요청 / 의사결정 필요 / 기타) 표. 기타 = 사업부장 코멘트가 붙었거나 마감 후 추가된 보고 안건 */
+  const short = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 40 ? s.slice(0, 39) + '…' : s; };
+  const etc = inc.filter(x => !TYPE_COLOR[x.type] && ((ed[x.id] || {}).memo || x.late));
+  const groups = [['이슈', '#fdeee3', '#b45309'], ['자문 요청', '#e7effb', RC.blue], ['의사결정 필요', '#fbe6e4', RC.red]].map(([t, bg, fg]) => ({t, bg, fg, list: key.filter(x => x.type === t)})).concat([{t:'기타', bg:'#eef0f3', fg:'#5b6474', list:etc}]).filter(g => g.list.length);
+  const keyN = groups.reduce((n, g) => n + g.list.length, 0), TH = `padding:7px 10px;font-size:11.5px;font-weight:700;color:${RC.sub};background:#f6f7f9;border-bottom:1px solid ${RC.line};text-align:left`;
+  if (keyN) h += `<div style="margin:14px 0 4px;background:#fff;border:1px solid ${RC.line};border-radius:10px;padding:12px 14px 6px;page-break-inside:avoid;break-inside:avoid">
+      <div style="font-size:15px;font-weight:800;color:${RC.ink};margin-bottom:8px">본부장님 확인 필요 ${pill(keyN + '건', RC.red, '#fff')}</div>
+      <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse"><tr><th style="${TH};width:118px">유형</th><th style="${TH}">안건</th><th style="${TH};width:150px">팀 · 사업부장</th></tr>
+      ${groups.map(g => g.list.map((it, k) => `<tr>${k ? '' : `<td rowspan="${g.list.length}" style="padding:7px 10px;vertical-align:top;white-space:nowrap;border-bottom:1px solid ${RC.line}">${pill(g.t, g.bg, g.fg)} <span style="font-size:12px;color:${RC.sub}">${g.list.length}</span></td>`}<td style="padding:6px 10px;font-size:13px;font-weight:600;color:${RC.ink};border-bottom:1px solid ${RC.line}">${esc(short(mailParts(it).head))}</td><td style="padding:6px 10px;font-size:12px;color:${RC.sub};border-bottom:1px solid ${RC.line};white-space:nowrap">${esc(it.team)}${headOf(it) ? ' · ' + esc(headOf(it)) : ''}</td></tr>`).join('')).join('')}</table></div>`;
   /* 지난주 본부장님 피드백 후속 (재보고·연속관리) */
   const fbs = act ? reFb() : [];
   if (fbs.length) h += `<div style="border:1px solid #c9d8f0;background:#f4f8fe;border-radius:8px;padding:12px 16px;margin:10px 0 4px">
@@ -1135,7 +1160,7 @@ function reportHtml(label, fin){
       ${fbs.map(f => `<div style="font-size:13px;line-height:1.7"><b>${esc(f.team)}</b> · ${esc(f.text)} <span style="color:${RC.sub}">(${esc(modeName(f.mode))}${S.active.subs[f.team] ? ', 제출됨' : ', 미제출'})</span></div>`).join('')}</div>`;
   S.cats.forEach(c => {
     const list = ordered(label, c.id, inc.filter(x => x.cat === c.id)), col = RC[c.id] || RC.navy;
-    h += `<div style="page-break-after:avoid;break-after:avoid;margin-top:18px;border-left:6px solid ${col};background:${RC.soft};padding:8px 12px;font-size:16px;font-weight:800;color:${RC.ink}">${esc(c.mailName || c.name)}${c.id === 'cvo' ? '' : ' <span style="font-size:12px;font-weight:600;color:' + RC.sub + '">' + esc(c.subs.join(' / ')) + '</span>'}<span style="float:right;font-size:12px;color:${RC.sub};font-weight:600">${list.length}건</span></div>`;
+    h += `<div style="page-break-after:avoid;break-after:avoid;margin-top:20px;border:1px solid ${RC.line};border-left:5px solid ${col};border-radius:8px;background:#fff;padding:9px 14px;font-size:15.5px;font-weight:800;color:${RC.ink}">${esc(c.mailName || c.name)}${c.id === 'cvo' ? '' : ' <span style="font-size:12px;font-weight:600;color:' + RC.sub + '">' + esc(c.subs.join(' / ')) + '</span>'}<span style="float:right;font-size:12px;color:${RC.sub};font-weight:600">${list.length}건</span></div>`;
     if (c.id === 'cvo'){
       const last = c.subs[c.subs.length - 1];
       c.subs.filter(sb => keepSubs(c).includes(sb) || list.some(x => x.sub === sb)).forEach((sb, j) => {
@@ -1178,12 +1203,12 @@ function vFbCard(f){
 }
 function vMtg(){
   const a = S.active, notes = (a.notes || []).filter(n => !isLead() || n.team === S.roleTeam), fixT = Object.keys(a.fix || {}), c = S.ui.cands || [], r = S.ui.trRes;
-  let h = `<div class="row"><h2>4. 출력과 본부미팅</h2><span class="state ${a.printed ? 'ok' : 'late'}">${a.printed ? '출력 완료 ' + esc(a.printed) : '출력 전'}</span></div>
-    <p class="lead">월요일 ${stAt(4).h} 전에 본부미팅 자료를 출력합니다. 미팅이 끝나면 주요 내용만 요약해 두면 되고, 다음 주차가 열릴 때 히스토리에 자동으로 들어갑니다.</p>${vStrip(PH[3])}
-    <section class="blk" style="margin-top:6px"><div class="row"><h3>월요일 출력</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span></div>
-      <div class="row" style="margin-top:10px"><button class="btn pri" data-act="paper">본부미팅용 한 장 보기, 인쇄</button>${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
-      ${canManage() ? vMailBox('final', true) : ''}
-      <div class="note" style="margin-top:10px">최종 공지 뒤에 수정이 생긴 팀은 주인팀장과 소통한 뒤 해당 팀장이 직접 출력합니다.${fixT.length ? ' 최종 공지 뒤에 고친 팀: ' + esc(fixT.join(', ')) : ''}</div></section>
+  let h = `<div class="row"><h2>2. 출력과 본부미팅</h2><span class="state ${a.printed ? 'ok' : 'late'}">${a.printed ? '출력 완료 ' + esc(a.printed) : '출력 전'}</span></div>
+    <p class="lead">제출된 안건이 본부장님 보고용 보고서로 바로 정리됩니다. 금 ${stAt(3).h} 1차 완료 공유, 월 ${stAt(4).h} 최종 완료 공유 메일이 이 모양 그대로 나갑니다.</p>${vStrip(PH[1])}
+    <section class="blk" style="margin-top:6px"><div class="row"><h3>본부미팅 보고서</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span><span class="sp"></span><button class="btn pri" data-act="paper">인쇄 / PDF 저장</button>${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
+      <div class="rpt">${reportHtml(a.label, a.stage >= 4)}</div>
+      ${canManage() ? vMailBox('rep1') + vMailBox('final') : ''}
+      <div class="note" style="margin-top:10px">최종 공유 뒤에 수정이 생긴 팀은 주인팀장과 소통한 뒤 해당 팀장이 직접 출력합니다.${fixT.length ? ' 최종 공유 뒤에 고친 팀: ' + esc(fixT.join(', ')) : ''}</div></section>
     <section class="blk"><div class="row"><h3>본부미팅 주요 내용</h3><span class="small mute">다음 주차가 열리면 히스토리에서 해당 팀 칸 오른쪽에 들어갑니다</span></div>`;
   if (canManage()) h += `<div class="card form" style="margin-top:10px">
       <div class="filebox" style="margin-top:0"><button class="btn sm dark" data-act="pick">녹취록 파일 고르기</button><button class="btn sm" data-act="trSample">예시 녹취록으로 해보기</button><input type="file" id="trFile" accept=".txt,.md,.srt,.vtt,.csv,text/plain" hidden>
@@ -1418,7 +1443,7 @@ function vSettings(){
 
 /* ---------- 그리기 ---------- */
 function render(){
-  const views = {in:vIn, chk:vChk, pub:vPub, mtg:vMtg, history:vHistory, settings:vSettings};
+  const views = {in:vIn, mtg:vMtg, history:vHistory, settings:vSettings};   // v5: 사업부별 점검(chk)·1차 완료 공유(pub) 화면은 쓰지 않음
   if (!views[S.tab] || (S.tab === 'settings' && !canManage())) S.tab = nowTab();
   const isPh = PH.some(p => p.id === S.tab);
   const top = !isPh ? '' : (R.on && isLead()) ? vLeadBar() : vWeek();

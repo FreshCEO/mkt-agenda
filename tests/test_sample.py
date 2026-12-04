@@ -42,10 +42,10 @@ async def main():
 
         # ---- 구조와 일정 ----
         ck('01 제목용 서체 적용', await ev("document.fonts.check('700 20px \"Gmarket Sans\"')"))
-        ck('02 사업부장 일정대로 4단계: 안건 기입, 사업부별 점검, 최종 공지, 출력과 본부미팅', await pg.locator('.ph .nm').all_inner_texts() == ['안건 기입', '사업부별 점검', '1차 완료 공유', '출력과 본부미팅'])
+        ck('02 v5 2단계: 안건 기입, 출력과 본부미팅', await pg.locator('.ph .nm').all_inner_texts() == ['안건 기입', '출력과 본부미팅'])
         tm = await pg.locator('.ph .tm').all_inner_texts()
-        ck('03 단계별 시각과 담당: 금 10시 각 팀장, 12시 사업부장과 센터장, 14시 1차 공유, 월 8시 전 출력', tm == ['금 10:00까지, 각 팀장', '금 12:00까지, 사업부장, 센터장', '금 14:00까지, 주인팀장', '월 08:00 전 출력, 주인팀장'], tm)
-        ck('04 처음에는 1단계가 열려 있고 단계마다 한 줄 현황', await pg.locator('.sheet h2').inner_text() == '1. 안건 기입' and '제출 14/18팀, 미제출 4팀' in await pg.locator('.ph').nth(0).inner_text() and '점검 완료 0/4 사업부' in await pg.locator('.ph').nth(1).inner_text() and '출력 전, 미팅 요약 0건' in await pg.locator('.ph').nth(3).inner_text() and '입력 마감 11/20(금) 10:00' in await pg.locator('.flow-h').inner_text())
+        ck('03 단계별 시각과 담당: 금 10시 각 팀장, 월 8시 최종 공유', tm == ['금 10:00까지, 각 팀장', '월 08:00 최종 공유, 주인팀장'], tm)
+        ck('04 처음에는 1단계가 열려 있고, 가운데 사업부별 제출 현황판(O 14 / X 4)', await pg.locator('.sheet h2').inner_text() == '1. 안건 기입' and '제출 14/18팀, 미제출 4팀' in await pg.locator('.ph').nth(0).inner_text() and '출력 전, 미팅 요약 0건' in await pg.locator('.ph').nth(1).inner_text() and await pg.locator('.oxb .ox.o').count() == 14 and await pg.locator('.oxb .ox.x').count() == 4 and '입력 마감 11/20(금) 10:00' in await pg.locator('.flow-h').inner_text())
         await audit('1 안건 기입')
 
         # ---- 1단계: 현황판과 한 칸 입력, 메일 없음 ----
@@ -62,82 +62,59 @@ async def main():
         ck('09 제목이 비었거나 분류를 비워 두면 제출을 막고 알려 줌', '안건을 쓰거나 없음' in e1 or '제목이 빈' in e1, e1)
         await pg.locator('.draft [data-act=del]').click(); await w()
 
-        # ---- 2단계: 미제출 알람과 사업부별 점검 ----
+        # ---- 금 10:00 마감: 출력과 본부미팅으로 넘어감, 사업부별 현황판 O/X ----
         await to(1); await w()
-        ck('10 금 10:00이 되면 기입 마감, 화면이 2단계 사업부별 점검으로 따라감', await ev('S.tab') == 'chk' and await pg.locator('.sheet h2').inner_text() == '2. 사업부별 점검' and await pg.locator('.ph.now .nm').inner_text() == '사업부별 점검')
-        cks = await pg.locator('.cks .card').all_inner_texts()
-        ck('11 확인 담당별 미제출: 확인담당 1(1사업부, 센터) 1팀, 확인담당 2(2, 3사업부) 1팀, 사업부 미지정 팀은 주인팀장 1팀', len(cks) == 3 and '확인담당 1 확인' in cks[0] and '1사업부, 센터' in cks[0] and '미제출 1팀' in cks[0] and '바팀' in cks[0] and '확인담당 2 확인' in cks[1] and '2사업부, 3사업부' in cks[1] and '미제출 1팀' in cks[1] and '타팀' in cks[1] and '주인팀장 확인' in cks[2] and '미제출 1팀' in cks[2] and '러팀' in cks[2], cks)
+        ck('10 금 10:00이 되면 기입 마감, 화면이 2단계 출력과 본부미팅(보고서)으로 따라감', await ev('S.tab') == 'mtg' and await pg.locator('.sheet h2').inner_text() == '2. 출력과 본부미팅' and await pg.locator('.ph.now .nm').inner_text() == '출력과 본부미팅' and await pg.locator('.rpt').count() == 1)
+        xs = sorted(await pg.locator('.oxb .ox.x').all_inner_texts())
+        ck('11 현황판 X: 미제출 3팀(바팀, 타팀, 러팀)', [x[1:] for x in xs] == ['러팀', '바팀', '타팀'], xs)
         mr = await ev("mailOf('rem2')"); mo = await ev("mailOf('open')")
         ck('12 리마인드 2차: 미완료 부서 목록과 마감 시각, 본부미팅알람 명의', mr['subject'] == '[리마인드 2차] 11월 4주차 본부미팅 아젠다 취합 요청 건_11/20(금) 10:00' and mr['body'].startswith('팀장님 안녕하세요.' + chr(10) + '본부미팅알람입니다.') and '[미완료 부서] 3팀 / 전체 18팀' in mr['body'] and ' - 바팀 (센터 나 센터장)' in mr['body'] and mr['body'].rstrip().endswith('본부미팅알람 올림'), (mr['subject'], mr['body'][:200]))
         ck('12-1 화요일 취합 요청: 팀장 전원, 본부장님 피드백 안내', mo['subject'] == '[요청] 11월 4주차 본부미팅 아젠다 취합 요청의 건_11/20(금) 10:00까지' and '본부장님 피드백이 입력 칸에 미리' in mo['body'] and mo['n'] == 18, mo['subject'])
-        await pg.click('[data-act=chk][data-c="확인담당 2"]'); await w(); ms2 = await ev("mailOf('rem2')")
-        # 예시 팀에는 메일 주소가 없어 받는 사람 칸에 미제출 팀 이름이 들어간다
-        ck('13 알람 범위를 확인담당 2 담당으로 좁히면 그 담당 미제출 팀에게만 감(보내는 이름은 본부미팅알람 그대로)', ms2['to'] == '타팀' and '바팀' not in ms2['to'] and '본부미팅알람 올림' in ms2['body'], (ms2['to'], ms2['body'][:120]))
-        await pg.click('[data-act=chk][data-c=""]'); await w()
         r0 = await ev("Object.keys(S.active.resv || {}).sort().join(',')")
         await ev("(A.resv({i: 'rem2'}), render(), 1)"); await w()
         ck('14 자동 메일 5통은 새 주차에 자동 예약, 리마인드 2차만 이번 주 보류 가능', r0 == 'final,open,rem1,rem2,rep1' and await ev("Object.keys(S.active.resv).sort().join(',')") == 'final,open,rem1,rep1', r0)
         await ev("(A.resv({i: 'rem2'}), render(), 1)"); await w()
-        await audit('2 사업부별 점검')
-        n_items = await ev("itemsOf(S.active.label).length")
-        ck('15 점검 목록은 제출한 안건 수만큼, 사업부를 고르기 전에는 점검 완료 버튼 없음', await pg.locator('.ck').count() == n_items and n_items == 23 and await pg.locator('[data-act=fin]').count() == 0)
-        await pg.click('[data-act=hd][data-h="다 사업부장"]'); await w(); bys = await pg.locator('.ck .by').all_inner_texts()
-        ck('16 사업부를 고르면 그 사업부 안건만 보이고 점검 완료 버튼이 나옴', len(bys) == 5 and all('다 사업부장' in x for x in bys) and await pg.locator('[data-act=fin]').inner_text() == '2사업부 점검 완료')
-        await pg.locator('.ck', has_text='예시 협력사 11').locator('[data-ch=inc]').uncheck(); await w()
-        await pg.locator('.ck', has_text='예시 품목 10').locator('[data-in=memo]').fill('목표 2안으로 보고 (예시)'); await w()
-        # 예시 데이터는 사업부마다 중점과제가 1건뿐이라 순서 바꾸기는 KPI 묶음(3건)의 첫 안건으로 확인한다
-        kp = '.ck[style*="var(--kpi)"]'
-        first = await pg.locator(kp + ' .ck-h b').first.inner_text(); await pg.locator(kp + ' [data-act=mv][data-d="1"]').first.click(); await w()
-        ck('17 체크 해제, 코멘트, 순서 바꾸기', await pg.locator('.ck.off').count() == 1 and await pg.locator(kp + ' .ck-h b').nth(1).inner_text() == first)
-        await pg.locator('.ck', has_text='예시 품목 11').locator('[data-act=open]').click(); await w()
-        ck('18 내용 보기로 그 자리에서 원문 확인', len(await pg.locator('.ck', has_text='예시 품목 11').locator('.body').inner_text()) > 30)
-        await pg.click('[data-act=fin]'); await w()
-        ck('19 2사업부 점검 완료: 그 사업부 안건은 잠기고 단계 현황 1/4', '점검 완료 1/4 사업부' in await pg.locator('.ph').nth(1).inner_text() and await pg.locator('.ck [data-ch=inc]:disabled').count() == len(bys) and await pg.locator('.ck [data-in=memo]').count() == 0 and '사업부장 코멘트: 목표 2안으로 보고 (예시)' in await pg.locator('.ck', has_text='예시 품목 10').inner_text())
-        await pg.click('[data-act=hd][data-h=""]'); await w()
-        ck('20 다른 사업부 안건은 아직 고칠 수 있음', await pg.locator('.ck [data-ch=inc]:not(:disabled)').count() == n_items - len(bys))
-        await pg.select_option('[data-ch=role]', 'owner'); await w()
-        ck('21 주인팀장 화면: 점검 목록은 보기만', await pg.locator('.ck [data-ch=inc]:not(:disabled)').count() == 0 and await pg.locator('[data-act=fin],[data-act=unfin]').count() == 0)
+        await audit('2 출력과 본부미팅')
+        # 사업부장 코멘트·제외는 화면 단계가 없어졌으므로 데이터로 넣고, 보고서·메일 반영만 확인한다
+        await ev("""() => { const l = S.active.label, all = itemsOf(l), f = s => all.find(x => JSON.stringify(x).includes(s)).id; S.edits[l] = S.edits[l] || {}; S.edits[l][f('예시 협력사 11')] = {inc: false}; S.edits[l][f('예시 품목 10')] = {memo: '목표 2안으로 보고 (예시)'}; render(); }""")
+        await w()
+        rpt = await pg.locator('.rpt').inner_text()
+        ck('15 보고서가 화면에 바로: 확인 필요 유형별 묶음, 사업부장 코멘트 반영, 뺀 안건 빠짐', '본부장님 확인 필요' in rpt and '사업부장 코멘트: 목표 2안으로 보고 (예시)' in rpt and '예시 협력사 11' not in rpt and '1차 취합본' in rpt)
         await pg.select_option('[data-ch=role]', 'lead'); await pg.select_option('[data-ch=roleTeam]', '카팀'); await w()
-        lr = await pg.locator('.ck .by').all_inner_texts()
-        ck('22 팀장 화면: 본인 팀 안건의 포함 여부와 코멘트만, 알람과 설정 없음', len(lr) >= 1 and all('카팀' in x for x in lr) and await pg.locator('.ck.off', has_text='예시 협력사 11').count() == 1 and await pg.locator('.mbox').count() == 0 and await pg.locator('.cks').count() == 0 and await pg.locator('.top .tab').all_inner_texts() == ['이번 주', '히스토리'] and await pg.locator('[data-act=next]').count() == 0)
+        ck('22 팀장 화면: 보고서는 보이고 메일·설정·시점 버튼 없음', await pg.locator('.rpt').count() == 1 and await pg.locator('.mbox').count() == 0 and await pg.locator('.top .tab').all_inner_texts() == ['이번 주', '히스토리'] and await pg.locator('[data-act=next]').count() == 0)
         await ph('in'); ck('23 팀장 화면 1단계: 본인 입력만 (제출 버튼 위아래 2개)', await pg.locator('.tb').count() == 0 and await pg.locator('[data-act=submit]').count() == 2 and await pg.locator('.draft textarea.one').count() >= 1)
         await audit('1 안건 기입(팀장)')
         await pg.select_option('[data-ch=role]', 'head'); await w()
-
-        # ---- 3단계: 최종 공지 ----
-        await ph('chk'); await to(2); await w()
-        ck('24 금 12:00이 되면 3단계 최종 공지로 따라감', await ev('S.tab') == 'pub' and await pg.locator('.sheet h2').inner_text() == '3. 최종 공지')
-        chk = await pg.locator('.chk').inner_text()
-        ck('25 공지 전 점검: 점검 안 마친 사업부 3곳, 미제출 3팀', '점검을 마치지 않은 사업부 3곳' in chk and '1사업부 가 사업부장' in chk and '미제출 3팀' in chk and '마감 후 추가 0팀' in chk, chk[:150])
-        await audit('3 최종 공지')
-        body = (await ev("mailOf('rep1')"))['body'].replace(' ', ' '); lines = body.split('\n')   # 들여쓰기는 웍스용 줄바꿈 없는 공백
+        await ph('mtg'); await to(2); await w()
+        await box('rep1')
+        body = (await ev("mailOf('rep1')"))['body'].replace(chr(160), ' '); lines = body.split('\n')   # 들여쓰기는 웍스용 줄바꿈 없는 공백
         heads = ['■ 중점과제', '■ KPI(제품/매출)', '■ 핵심역량(도입/계약/파트너사)', '■ 인재육성(본부 내 인력 이슈)']
-        ck('26 1차 완료 공유 메일이 열린 채로 나오고 실제 보고 양식(인사, 회신 기한, 취합링크, 분류 제목, 본부미팅알람 올림)', await pg.locator('details.mbox[data-tg=mo_rep1]').evaluate('e => e.open') and '금 14:00 1차 완료 공유' in await pg.locator('details.mbox[data-tg=mo_rep1] > summary').inner_text() and lines[0] == '사업부장님, 센터장님 안녕하세요.' and '11월 4주차 본부 미팅 아젠다 1차 취합 내용을 아래와 같이 보고 드립니다.' in lines and any(l.startswith('검토 후 추가 또는 삭제가 필요한 의제가 있으시면, 월요일(23일) 오전 7시까지') for l in lines) and '[취합링크]' in lines and [l for l in lines if l.startswith('■ ')] == heads and all(lines[i + 1] == '' for i, l in enumerate(lines) if l.startswith('■ ')) and body.rstrip().endswith('이상입니다.' + chr(10) * 3 + '본부미팅알람 올림'), [l for l in lines if l.startswith('■ ')])
-        ck('27 한 칸에 적은 내용이 메일에 그대로(N) 제목 / 사업부장, - 내용), 점검에서 뺀 안건은 빠짐', any(re.match(r'^ \d+\) 예시 품목 2 / 가 사업부장$', l) for l in lines) and '  - 예시 품목 2 목표 달성 계획 확정' in lines and '  - 11/20 예시 홍보 예정, 대상은 예시 거래처 전체' in lines and '예시 협력사 11' not in body and any(re.match(r'^\d\) 과제 A$', l) for l in lines) and '※ 미제출 3팀' in body, [l for l in lines if '예시 품목 2' in l or '예시 홍보' in l or '과제 A' in l])
+        ck('26 1차 완료 공유 메일(금 14:00) 글 양식(인사, 회신 기한, 취합링크, 분류 제목, 본부미팅알람 올림)', '금 14:00 1차 완료 공유' in await pg.locator('details.mbox[data-tg=mo_rep1] > summary').inner_text() and lines[0] == '사업부장님, 센터장님 안녕하세요.' and '11월 4주차 본부 미팅 아젠다 1차 취합 내용을 아래와 같이 보고 드립니다.' in lines and any(l.startswith('검토 후 추가 또는 삭제가 필요한 의제가 있으시면, 월요일(23일) 오전 7시까지') for l in lines) and '[취합링크]' in lines and [l for l in lines if l.startswith('■ ')] == heads and all(lines[i + 1] == '' for i, l in enumerate(lines) if l.startswith('■ ')) and body.rstrip().endswith('이상입니다.' + chr(10) * 3 + '본부미팅알람 올림'), [l for l in lines if l.startswith('■ ')])
+        ck('27 한 칸에 적은 내용이 메일에 그대로(N) 제목 / 사업부장, - 내용), 뺀 안건은 빠짐', any(re.match(r'^ \d+\) 예시 품목 2 / 가 사업부장$', l) for l in lines) and '  - 예시 품목 2 목표 달성 계획 확정' in lines and '  - 11/20 예시 홍보 예정, 대상은 예시 거래처 전체' in lines and '예시 협력사 11' not in body and any(re.match(r'^\d\) 과제 A$', l) for l in lines) and '※ 미제출 3팀' in body, [l for l in lines if '예시 품목 2' in l or '예시 홍보' in l or '과제 A' in l])
         html = await ev("mailHtml(mailOf('rep1').body)")
         fm = await ev("mailOf('final')")
         ck('26-1 월요일 최종 완료 공유: 회신 요청 없이 최종본', fm['subject'] == '[보고] 11월 4주차 본부미팅 아젠다 최종 완료 공유의 건' and '최종 아젠다를 아래와 같이 공유 드립니다' in fm['body'] and '회신 부탁' not in fm['body'] and '■ 중점과제' in fm['body'].replace(chr(160), ' '), fm['subject'])
+        ck('26-2 1차·최종 공유 메일 본문은 디자인 보고서(HTML)', '본부장님 확인 필요' in (await ev("mailOf('rep1').html")) and '최종본' in (await ev("mailOf('final').html")))
         bold = await pg.locator('#mPv_rep1 div[style*="font-weight:700"]').count()
         ck('28 서식: ■ 분류 제목, N) 줄, ① 줄은 굵게', 'font-weight:700">■ 중점과제</div>' in html and any(('font-weight:700">' + x) in html for x in ['1) 과제 A', '2) 과제 A']) and bold >= 20, bold)
         await pg.fill('#mTo_rep1', 'a@test.example, b@test.example')
         await pg.click('[data-act=send][data-t=rep1]'); await w(300); href = await ev('window.__href')
         await pg.click('[data-act=mailCopy][data-t=rep1]'); await w(300)
         ck('29 메일 창 열기와 서식 그대로 복사', len(href) == 1 and href[0].startswith('mailto:a@test.example,b@test.example?') and '복사' in await pg.locator('.toast').inner_text())
-        ck('30 취합본 카드(읽기 전용)와 사업부장 코멘트 표시', await pg.locator('.item').count() == n_items and await pg.locator('.item [data-ch=inc]').count() == 0 and '사업부장 코멘트: 목표 2안으로 보고 (예시)' in await pg.locator('.item', has_text='예시 품목 10').inner_text() and '공지 제외' in await pg.locator('.item', has_text='예시 협력사 11').inner_text())
         await to(3)
         await ph('in'); await pg.locator('.tb', has_text='나팀').click(); await w()
         await pg.locator('.draft textarea.one').fill('수정본: 홍보 일정 11/24로 변경'); await pg.click('[data-act=submit]'); await w()
-        ck('31 최종 공지 뒤에 고치면 마감 후 제출로 표시되고 수정한 팀으로 기록', '마감 후 제출' in await pg.locator('.state').first.inner_text() and await ev("Object.keys(S.active.fix).join()") == '나팀')
+        ck('31 1차 공유 뒤에 고치면 마감 후 제출로 표시되고 수정한 팀으로 기록', '마감 후 제출' in await pg.locator('.state').first.inner_text() and await ev("Object.keys(S.active.fix).join()") == '나팀')
 
-        # ---- 4단계: 출력과 본부미팅 ----
-        await ph('pub'); await to(4); await w()
-        ck('32 월 08:00이 되면 4단계 출력과 본부미팅으로 따라감', await ev('S.tab') == 'mtg' and await pg.locator('.sheet h2').inner_text() == '4. 출력과 본부미팅' and '주인팀장 주인팀장' in await pg.locator('.sheet').inner_text())   # 예시 데이터는 주인팀장 이름 자리에 '주인팀장'이 들어 있다
-        ck('33 수정한 팀 안내: 주인팀장과 소통 후 해당 팀장이 출력', '최종 공지 뒤에 고친 팀: 나팀' in await pg.locator('.sheet').inner_text() and '해당 팀장이 직접 출력' in await pg.locator('.sheet').inner_text())
+        # ---- 월 08:00 최종 공유 ----
+        await ph('mtg'); await to(4); await w()
+        ck('32 월 08:00 최종 공유 시점: 출력과 본부미팅 화면, 보고서는 최종본', await ev('S.tab') == 'mtg' and await pg.locator('.sheet h2').inner_text() == '2. 출력과 본부미팅' and '주인팀장 주인팀장' in await pg.locator('.sheet').inner_text() and '최종본' in await pg.locator('.rpt').inner_text())   # 예시 데이터는 주인팀장 이름 자리에 '주인팀장'이 들어 있다
+        ck('33 수정한 팀 안내: 주인팀장과 소통 후 해당 팀장이 출력', '최종 공유 뒤에 고친 팀: 나팀' in await pg.locator('.sheet').inner_text() and '해당 팀장이 직접 출력' in await pg.locator('.sheet').inner_text())
         await pg.click('[data-act=paper]'); await w(); ptxt = await pg.locator('.paper').inner_text(); await pg.keyboard.press('Escape'); await w()
         ck('34 보고서 보기: 최종본 표시, 코멘트 반영, 뺀 안건 빠짐, 고친 내용 반영', '목표 2안으로 보고 (예시)' in ptxt and '예시 협력사 11' not in ptxt and '최종본' in ptxt and '제출 팀' in ptxt and '수정본: 홍보 일정 11/24로 변경' in ptxt)
         await pg.click('[data-act=printed]'); await w()
-        ck('35 출력 완료로 표시', '출력 완료' in await pg.locator('.sheet .state').first.inner_text() and '출력 완료, 미팅 요약 0건' in await pg.locator('.ph').nth(3).inner_text())
-        ck('36 4단계에는 피드백 관리 칸 대신 월 08:00 최종 완료 공유 메일만', await pg.locator('.fb').count() == 0 and await pg.locator('[data-act=fbMode],[data-act=fbSet],[data-act=fbAll]').count() == 0 and await pg.locator('.mbox > summary b').all_inner_texts() == ['월 08:00 최종 완료 공유'] and await pg.locator('text=연속관리').count() == 0)
+        ck('35 출력 완료로 표시', '출력 완료' in await pg.locator('.sheet .state').first.inner_text() and '출력 완료, 미팅 요약 0건' in await pg.locator('.ph').nth(1).inner_text())
+        ck('36 출력과 본부미팅에는 피드백 관리 칸 대신 금 14:00·월 08:00 공유 메일 2통', await pg.locator('.fb').count() == 0 and await pg.locator('[data-act=fbMode],[data-act=fbSet],[data-act=fbAll]').count() == 0 and await pg.locator('.mbox > summary b').all_inner_texts() == ['금 14:00 1차 완료 공유', '월 08:00 최종 완료 공유'] and await pg.locator('text=연속관리').count() == 0)
         await to(5); await pg.click('[data-act=trSample]'); await w()
         nt = await ev("S.active.notes.map(n => [n.team, n.text.slice(0, 12)])")
         ck('37 녹취록을 넣으면 팀별 문장이 아래 요약정리에 올라옴(2건), 이름만 나온 문장 1건은 따로', [x[0] for x in nt] == ['가팀', '다팀'] and await pg.locator('.nt').count() == 2 and await pg.locator('[data-act=candAdd]').count() == 1, nt)
@@ -146,7 +123,7 @@ async def main():
         await pg.locator('.nt [data-act=noteDel]').nth(1).click(); await w()   # 다팀 요약을 지운다
         await pg.click('[data-act=noteAdd]'); await w(); await pg.locator('.nt select').last.select_option('나팀'); await pg.locator('.nt textarea').last.fill('예시 품목 2 예시 메모 문장, 다음 주 다시 확인'); await w()
         await pg.click('[data-act=candAdd]'); await w()   # 마팀 문장
-        ck('38 요약은 고치고, 지우고, 직접 추가할 수 있음(3건)', await pg.locator('.nt').count() == 3 and '출력 완료, 미팅 요약 3건' in await pg.locator('.ph').nth(3).inner_text())
+        ck('38 요약은 고치고, 지우고, 직접 추가할 수 있음(3건)', await pg.locator('.nt').count() == 3 and '출력 완료, 미팅 요약 3건' in await pg.locator('.ph').nth(1).inner_text())
         cp = os.path.join(tmp, '메모장_ANSI.txt'); open(cp, 'wb').write('카팀은 예시 품목 11 확보안을 금요일까지 정리해 주세요.'.encode('cp949'))
         await pg.set_input_files('#trFile', cp); await w(500)
         ck('39 메모장 ANSI 파일도 깨지지 않고 반영', await ev("S.active.notes.filter(n => n.src === '메모장_ANSI.txt').map(n => n.team + '/' + n.text.slice(0, 9)).join()") == '카팀/카팀은 예시 품목')
@@ -192,20 +169,18 @@ async def main():
         await pg.locator('.orgrow input[data-k=chk]').nth(1).fill('확인담당 2'); await w()
         await pg.click('.top .tab[data-k=now]'); await w()
         ck('51 설정에서 기입 마감을 금 09:30으로 바꾸면 단계와 마감 표시에 반영, 순서가 뒤바뀌는 시각은 거절', '금 09:30까지' in await pg.locator('.ph').nth(0).inner_text() and '입력 마감 11/27(금) 09:30' in await pg.locator('.flow-h').inner_text() and '순서가 맞지 않아' in bad and await ev('stT(3)') == '금 14:00')
-        await ph('chk'); cks = await pg.locator('.cks .card').all_inner_texts()
-        ck('52 확인 담당을 바꾸면 담당별 묶음이 바뀜(센터를 확인담당 2로)', '1사업부' in cks[0] and '센터' not in cks[0] and '센터' in cks[1], cks)
         await pg.click('.top .tab[data-k=settings]'); await w(); await pg.set_input_files('#imp', path); await w(400)
         ck('53 백업 파일로 복원(11월 4주, 요약 포함)', await ev('S.active.label') == '11월 4주' and await ev('S.active.notes.length') == 4)   # 요약 3건 + 메모장 파일 1건
 
         # ---- 실제 시계 ----
         await pg.click('[data-act=reset]'); await w()
         await ev("window.__now = '2026-11-20T10:05:00'; S.set.clock = 'real'; beat();"); await w()
-        ck('54 실제 시계: 금 10:05면 기입 마감, 2단계로 따라가고 시점 버튼 숨김', await ev('S.active.stage') == 1 and await ev('S.tab') == 'chk' and await pg.locator('[data-act=prev]').count() == 0)
+        ck('54 실제 시계: 금 10:05면 기입 마감, 2단계로 따라가고 시점 버튼 숨김', await ev('S.active.stage') == 1 and await ev('S.tab') == 'mtg' and await pg.locator('[data-act=prev]').count() == 0)
         await ph('in'); await pg.locator('.draft textarea.one').focus(); await pg.locator('.draft textarea.one').type(' 쓰는 중')
         await ev("window.__now = '2026-11-20T12:05:00'; beat();"); await w()
         still = await ev("document.activeElement && document.activeElement.dataset.in"); val = await pg.locator('.draft textarea.one').input_value(); tst = await pg.locator('.toast').inner_text()
         await pg.locator('.sheet h2').click(); await w(400)
-        ck('55 글을 쓰는 중에 시점이 넘어가도 화면을 바꾸지 않고, 입력을 마치면 반영', still == 'detail' and '쓰는 중' in val and '입력을 마치면' in tst and await ev('S.active.stage') == 2 and await pg.locator('.ph.now .nm').inner_text() == '1차 완료 공유', (still, tst))
+        ck('55 글을 쓰는 중에 시점이 넘어가도 화면을 바꾸지 않고, 입력을 마치면 반영', still == 'detail' and '쓰는 중' in val and '입력을 마치면' in tst and await ev('S.active.stage') == 2 and await pg.locator('.ph.now .nm').inner_text() == '출력과 본부미팅', (still, tst))
         await ev("window.__now = '2026-11-23T08:10:00'; beat();"); await w(); s4 = await ev('S.active.stage')
         await ev("window.__now = '2026-11-24T09:05:00'; beat();"); await w()
         ck('56 실제 시계: 월 08:10 출력 시점, 화 09:05에 다음 주차가 열림', s4 == 4 and await ev('S.active.label') == '11월 5주' and await ev('S.tab') == 'in')
@@ -213,7 +188,7 @@ async def main():
 
         # ---- 좁은 화면 ----
         await pg.set_viewport_size({'width':390,'height':800}); await w(300); over = {}
-        for k in ['in','chk','pub','mtg']:
+        for k in ['in','mtg']:
             await ph(k)
             if k == 'mtg': await pg.click('[data-act=trSample]'); await w()
             over[k] = await ev('document.documentElement.scrollWidth - window.innerWidth')
