@@ -42,7 +42,7 @@ async def main():
 
         # ---- 구조와 일정 ----
         ck('01 제목용 서체 적용', await ev("document.fonts.check('700 20px \"Gmarket Sans\"')"))
-        ck('02 v6 2단계: 안건 기입, 출력과 본부미팅', await pg.locator('.ph .nm').all_inner_texts() == ['안건 기입', '출력과 본부미팅'])
+        ck('02 v6.1 2단계: 안건 기입, 출력과 본부미팅', await pg.locator('.ph .nm').all_inner_texts() == ['안건 기입', '출력과 본부미팅'])
         tm = await pg.locator('.ph .tm').all_inner_texts()
         ck('03 단계별 시각과 담당: 금 10시 각 팀장, 월 8시 최종 공유', tm == ['금 10:00까지, 각 팀장', '월 08:00 최종 공유, 주인팀장'], tm)
         ck('04 처음에는 1단계가 열려 있고, 가운데 사업부별 제출 현황판(O 14 / X 4)', await pg.locator('.sheet h2').inner_text() == '1. 안건 기입' and '제출 14/18팀, 미제출 4팀' in await pg.locator('.ph').nth(0).inner_text() and '출력 전, 미팅 요약 0건' in await pg.locator('.ph').nth(1).inner_text() and await pg.locator('.oxb .ox.o').count() == 14 and await pg.locator('.oxb .ox.x').count() == 4 and '입력 마감 11/20(금) 10:00' in await pg.locator('.flow-h').inner_text())
@@ -116,6 +116,16 @@ async def main():
         await ev("(() => { S.edits[S.active.label] = JSON.parse(window.__ed0); S.ui.rptEd = false; S.role = 'lead'; render(); })()")
         ck('29-3 팀장 화면에는 보고서 수정 버튼 없음', await pg.locator('[data-act=rptEd]').count() == 0 and await pg.locator('.re-t').count() == 0)
         await ev("(() => { S.role = 'head'; render(); })()")
+        # 29-4 v6.1 스크롤을 내리면 보고서 버튼이 오른쪽에 떠서 따라오고, 중간에서 누르면 그 자리에서 바로 수정
+        await ev('scrollTo(0, 0)'); await pg.wait_for_timeout(300)
+        fab0 = await pg.locator('#rptFab.on').count()
+        await ev("(() => { const r = document.querySelectorAll('.rpt [data-rid]'); r[Math.floor(r.length / 2)].scrollIntoView({block:'center'}); })()"); await pg.wait_for_timeout(400)
+        fab1 = await pg.locator('#rptFab.on').count(); vis = await pg.locator('#rptFab [data-act=rptEd]').is_visible()
+        rid = await ev("(() => rptAnchor().id)()")
+        await pg.locator('#rptFab [data-act=rptEd]').click(); await pg.wait_for_timeout(300)
+        top = await ev(f"(() => {{ const e = [...document.querySelectorAll('.rpt [data-rid]')].find(x => x.dataset.rid === {rid!r}); const r = e.getBoundingClientRect(); return r.top > 100 && r.top < innerHeight; }})()")
+        ck('29-4 스크롤하면 버튼이 따라오고, 누르면 보던 안건에서 바로 수정', fab0 == 0 and fab1 == 1 and vis and await pg.locator('.re-t').count() > 0 and top and await pg.locator('#rptFab').count() == 0, [fab0, fab1, vis, top])
+        await ev("(() => { S.edits[S.active.label] = JSON.parse(window.__ed0); S.ui.rptEd = false; render(); scrollTo(0, 0); })()")
         await to(3)
         await ph('in'); await pg.locator('.tb', has_text='나팀').click(); await w()
         await pg.locator('.draft textarea.one').fill('수정본: 홍보 일정 11/24로 변경'); await pg.click('[data-act=submit]'); await w()
@@ -143,7 +153,7 @@ async def main():
         await pg.set_input_files('#trFile', cp); await w(500)
         ck('39 메모장 ANSI 파일도 깨지지 않고 반영', await ev("S.active.notes.filter(n => n.src === '메모장_ANSI.txt').map(n => n.team + '/' + n.text.slice(0, 9)).join()") == '카팀/카팀은 예시 품목')
         await pg.select_option('[data-ch=role]', 'lead'); await pg.select_option('[data-ch=roleTeam]', '가팀'); await w()
-        ck('40 팀장 화면 4단계: 본인 팀 요약만 읽기 전용, 한 장 보기와 인쇄는 가능', await pg.locator('.nt.ro').count() == 1 and '예시 품목 1 11월 목표 차이' in await pg.locator('.nt.ro').inner_text() and await pg.locator('#tr').count() == 0 and await pg.locator('[data-act=paper]').count() == 1 and await pg.locator('[data-act=printed]').count() == 0)
+        ck('40 팀장 화면 4단계: 본인 팀 요약만 읽기 전용, 한 장 보기와 인쇄는 가능', await pg.locator('.nt.ro').count() == 1 and '예시 품목 1 11월 목표 차이' in await pg.locator('.nt.ro').inner_text() and await pg.locator('#tr').count() == 0 and await pg.locator('#rptHd [data-act=paper]').count() == 1 and await pg.locator('[data-act=printed]').count() == 0)
         await pg.select_option('[data-ch=role]', 'head'); await w()
 
         # ---- 다음 주차, 히스토리 ----

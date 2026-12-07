@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>본부의제 보드 v6</title>
+<title>본부의제 보드 v6.1</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /*__FONT__*/
@@ -359,6 +359,11 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 .oxs{display:flex;flex-wrap:wrap;gap:4px 10px}.ox{white-space:nowrap;color:var(--text);font-weight:600}.ox b{display:inline-block;width:15px;font-weight:800}.ox.o b{color:#1f6b3a}.ox.x{color:var(--mute);font-weight:500}.ox.x b{color:#c0463c}
 .rpt>div{margin:0 auto;background:#fff;border:1px solid #cfd5de;border-radius:12px;padding:26px 28px 22px;box-shadow:0 2px 10px rgba(31,58,95,.08)}
 .rebar{position:sticky;top:84px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;padding:11px 14px;background:#fff7d6;border:2px solid #e0b400;border-radius:10px;font-size:13.5px}
+.rfab{position:fixed;right:24px;top:50%;z-index:15;display:flex;flex-direction:column;gap:10px;opacity:0;visibility:hidden;transform:translate(16px,-50%);transition:opacity .2s,transform .2s,visibility .2s}
+.rfab.on{opacity:1;visibility:visible;transform:translate(0,-50%)}
+.rfab .btn{box-shadow:0 6px 18px rgba(0,0,0,.2);white-space:nowrap}
+@media (max-width:1180px){.rfab{top:auto;bottom:20px;flex-direction:row;transform:translateY(16px)}.rfab.on{transform:none}}
+@media print{.rfab{display:none!important}}
 .rebar b{font-size:15px}.rebar .sp{flex:1}.rest{font-weight:700;color:#26804a;white-space:nowrap}.rest.saving{color:#8a6d00}.rest.fail{color:#b3261e}
 .rpt.editing{box-shadow:0 0 0 2px #e0b400}
 .re td{vertical-align:top;padding:10px 0;border-bottom:1px dashed #d5dae2}.re-no{width:26px;font-weight:700;color:#6b7480;padding-top:16px!important}
@@ -883,7 +888,7 @@ function vTop(){
   const isPh = PH.some(p => p.id === S.tab), tabs = [['now','이번 주'], ['history','히스토리']];
   if (canManage()) tabs.push(['settings','설정']);
   return `<header class="top"><div class="top-in">
-    <div class="brand">본부의제 <em>보드</em><small>${esc(unitName())} 주간 본부미팅 아젠다 · v6</small></div>
+    <div class="brand">본부의제 <em>보드</em><small>${esc(unitName())} 주간 본부미팅 아젠다 · v6.1</small></div>
     <nav class="tabs" role="tablist" aria-label="메뉴">${tabs.map(([k,n]) => `<button class="tab" role="tab" aria-selected="${k === 'now' ? isPh : S.tab === k}" data-act="${k === 'now' ? 'now' : 'tab'}" data-k="${k}">${n}</button>`).join('')}</nav>
     <div class="who"><span>보는 사람</span>
       <select data-ch="role" aria-label="보는 사람" ${R.role === 'input' ? 'disabled' : ''}>
@@ -1154,7 +1159,7 @@ function reportMail(label, fin){
     ${link ? `<div style="margin-top:10px">본부의제 보드: <a href="${esc(link)}" style="color:${RC.blue}">${esc(link)}</a></div>` : ''}
     <div style="margin:2px 0 14px;font-size:12.5px;color:${RC.sub}">아래 보고서는 메일 그대로 인쇄하시거나, 보드의 [보고서 보기]에서 A4로 출력하실 수 있습니다.</div></div>` + reportHtml(label, fin);
 }
-function reportHtml(label, fin, edit){
+function reportHtml(label, fin, edit, tag){   /* tag: 화면용 위치표시(data-rid). 메일·인쇄에는 넣지 않는다 */
   const all = rptItems(label), ed = S.edits[label] || {}, ms = missOf(label), act = label === S.active.label;
   const w = S.weeks.find(x => x.label === label), meet = act ? S.active.meeting : (w || {}).meeting;
   const inc = all.filter(x => (ed[x.id] || {}).inc !== false), headOf = it => team(it.team).head || '';
@@ -1164,13 +1169,13 @@ function reportHtml(label, fin, edit){
   const badge = (t, c) => `<span style="display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:700;color:#fff;background:${c};vertical-align:1px">${esc(t)}</span>`;
   const lines = it => { const p = mailParts(it); return p.rest.filter(l => l.trim()).map(l => { const x = l.trim().replace(/^[-*•■·]\s*/, ''); const deep = /^\s{3,}/.test(l); return `<div style="padding-left:${deep ? 24 : 12}px;text-indent:-10px;color:#39414f;font-size:13px;line-height:1.6">${deep ? '' : '· '}${esc(x)}</div>`; }).join(''); };
   const edRow = (it, no) => { const e = ed[it.id] || {}, off = e.inc === false, org = rptOrig(it), w = esc(label), id = esc(it.id);
-    return `<tr class="re ${off ? 'off' : ''}"><td class="re-no">${no}</td><td class="re-c">
+    return `<tr class="re ${off ? 'off' : ''}" data-rid="${id}"><td class="re-no">${no}</td><td class="re-c">
       <div class="re-h"><input class="re-t" data-in="rT" data-w="${w}" data-id="${id}" value="${esc(org.title)}" aria-label="안건 제목" ${off ? 'disabled' : ''}>
         <select class="re-ty" data-ch="rTy" data-w="${w}" data-id="${id}" aria-label="유형" ${off ? 'disabled' : ''}>${TYPES.map(t => `<option ${t === it.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="re-m">${esc(it.team)}${headOf(it) ? ' · ' + esc(headOf(it)) : ''}${it.changed ? ' <span class="re-tag">수정됨</span>' : ''}${it.moved ? ' <span class="re-tag warn">팀장님이 원문을 바꿨습니다</span>' : ''}</div>
       ${off ? '<div class="re-offt">보고서에서 뺀 안건입니다. 인쇄·메일에 나오지 않습니다.</div>' : `<textarea class="re-x" data-in="rX" data-w="${w}" data-id="${id}" rows="${Math.max(2, org.text.split('\n').length + 1)}" aria-label="안건 내용, 한 줄이 한 항목">${esc(org.text)}</textarea>`}
       <div class="re-b"><button class="btn sm ${off ? 'blue' : 'ghost'}" data-act="rInc" data-w="${w}" data-id="${id}">${off ? '다시 넣기' : '보고서에서 빼기'}</button>${it.changed ? `<button class="btn sm ghost" data-act="rReset" data-w="${w}" data-id="${id}">원래대로</button>` : ''}</div></td></tr>`; };
-  const itemRow = (it, no) => edit ? edRow(it, no) : `<tr style="page-break-inside:avoid;break-inside:avoid"><td style="padding:9px 0 9px 4px;vertical-align:top;width:26px;color:${RC.sub};font-weight:700;font-size:13px">${no}</td>
+  const itemRow = (it, no) => edit ? edRow(it, no) : `<tr style="page-break-inside:avoid;break-inside:avoid"${tag ? ` data-rid="${esc(it.id)}"` : ''}><td style="padding:9px 0 9px 4px;vertical-align:top;width:26px;color:${RC.sub};font-weight:700;font-size:13px">${no}</td>
       <td style="padding:9px 6px 9px 0;vertical-align:top;border-bottom:1px solid ${RC.line}">
         <div style="font-size:14px;font-weight:700;color:${RC.ink}">${esc(mailParts(it).head)} ${TYPE_COLOR[it.type] ? badge(it.type, TYPE_COLOR[it.type]) : ''}${it.late ? ' ' + badge('마감 후 추가', '#6b5b2e') : ''}</div>
         <div style="font-size:12px;color:${RC.sub};margin:1px 0 3px">${esc(it.team)}${headOf(it) ? ' · ' + esc(headOf(it)) : ''}</div>
@@ -1252,9 +1257,10 @@ function vMtg(){
   const a = S.active, notes = (a.notes || []).filter(n => !isLead() || n.team === S.roleTeam), fixT = Object.keys(a.fix || {}), c = S.ui.cands || [], r = S.ui.trRes;
   let h = `<div class="row"><h2>2. 출력과 본부미팅</h2><span class="state ${a.printed ? 'ok' : 'late'}">${a.printed ? '출력 완료 ' + esc(a.printed) : '출력 전'}</span></div>
     <p class="lead">제출된 안건이 본부장님 보고용 보고서로 바로 정리됩니다. 금 ${stAt(3).h} 1차 완료 공유, 월 ${stAt(4).h} 최종 완료 공유 메일이 이 모양 그대로 나갑니다.</p>${vStrip(PH[1])}
-    <section class="blk" style="margin-top:6px"><div class="row"><h3>본부미팅 보고서</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span><span class="sp"></span>${canManage() && !S.ui.rptEd ? '<button class="btn blue" data-act="rptEd">✏ 보고서 수정</button>' : ''}${S.ui.rptEd ? '' : '<button class="btn pri" data-act="paper">인쇄 / PDF 저장</button>'}${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
+    <section class="blk" style="margin-top:6px"><div class="row" id="rptHd"><h3>본부미팅 보고서</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span><span class="sp"></span>${canManage() && !S.ui.rptEd ? '<button class="btn blue" data-act="rptEd">✏ 보고서 수정</button>' : ''}${S.ui.rptEd ? '' : '<button class="btn pri" data-act="paper">인쇄 / PDF 저장</button>'}${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
       ${S.ui.rptEd && canManage() ? `<div class="rebar" role="region" aria-label="보고서 수정 중"><b>✏ 보고서 수정 중</b><span>제목·내용 칸을 눌러 바로 고치면 자동으로 저장됩니다. 한 줄이 한 항목입니다. 팀장님이 쓴 원문은 바뀌지 않습니다.</span><span class="sp"></span><span id="rptSt" class="rest">${rptStTxt()}</span><button class="btn pri" data-act="rptEd">수정 완료</button></div>` : ''}
-      <div class="rpt ${S.ui.rptEd && canManage() ? 'editing' : ''}">${reportHtml(a.label, a.stage >= 4, S.ui.rptEd && canManage())}</div>
+      <div class="rpt ${S.ui.rptEd && canManage() ? 'editing' : ''}">${reportHtml(a.label, a.stage >= 4, S.ui.rptEd && canManage(), true)}</div>
+      ${S.ui.rptEd ? '' : `<div class="rfab" id="rptFab" role="group" aria-label="보고서 버튼(스크롤을 따라옴)">${canManage() ? '<button class="btn blue" data-act="rptEd" tabindex="-1">✏ 보고서 수정</button>' : ''}<button class="btn pri" data-act="paper" tabindex="-1">인쇄 / PDF 저장</button></div>`}
       <div class="note" style="margin-top:10px">최종 공유 뒤에 수정이 생긴 팀은 주인팀장과 소통한 뒤 해당 팀장이 직접 출력합니다.${fixT.length ? ' 최종 공유 뒤에 고친 팀: ' + esc(fixT.join(', ')) : ''}</div></section>
     <section class="blk"><div class="row"><h3>${esc(a.label)}차 본부미팅 결과</h3><span class="small mute">다음 주차가 열리면 히스토리에서 해당 팀 칸 오른쪽에 들어갑니다</span></div>`;
   if (canManage()) h += `<div class="card form" style="margin-top:10px">
@@ -1498,8 +1504,27 @@ function render(){
   const demoBar = R.on ? '' : `<div class="demobar" role="note"><b>예시 화면입니다.</b> 실제 본부 데이터가 아니며, 여기에 쓴 내용은 저장·제출되지 않습니다. <b>메일로 받은 취합링크</b>로 열어 주세요.</div>`;
   document.getElementById('app').innerHTML = vTop() + demoBar + `<main class="wrap ${isPh ? '' : 'util'}">${top}<div class="sheet">${views[S.tab]()}</div></main>` + (S.ui.paper ? vPaper() : '');
   if (R.on) srvState(R.state);
+  if (S.ui.anc){ rptRestore(S.ui.anc); delete S.ui.anc; }
+  rfabSync();
   save();
 }
+/* v6.1 보고서 버튼이 화면 위로 지나가면 오른쪽에 떠서 따라온다. 보고서 수정을 누른 자리(안건)를 그대로 유지한다 */
+function rfabSync(){
+  const f = document.getElementById('rptFab'), hd = document.getElementById('rptHd'), rp = document.querySelector('.rpt');
+  if (!f || !hd || !rp) return;
+  const on = hd.getBoundingClientRect().bottom < 70 && rp.getBoundingClientRect().bottom > innerHeight * 0.4;
+  f.classList.toggle('on', on); f.querySelectorAll('button').forEach(b => b.tabIndex = on ? 0 : -1);
+}
+function rptAnchor(){
+  const r = [...document.querySelectorAll('.rpt [data-rid]')].find(x => x.getBoundingClientRect().bottom > 150);
+  return r ? {id: r.dataset.rid, top: r.getBoundingClientRect().top} : null;
+}
+function rptRestore(a){
+  const el = [...document.querySelectorAll('.rpt [data-rid]')].find(x => x.dataset.rid === a.id); if (!el) return;
+  const rb = document.querySelector('.rebar'), min = rb ? 84 + rb.offsetHeight + 12 : 90;
+  scrollBy(0, el.getBoundingClientRect().top - Math.max(a.top, min));
+}
+addEventListener('scroll', rfabSync, {passive:true}); addEventListener('resize', rfabSync);
 /* 시점이 바뀔 때, 보고 있던 화면이 '지금 단계'였으면 새 단계 화면으로 따라간다 */
 function follow(was){ if (S.tab === PH[was].id) S.tab = nowTab(); }
 
@@ -1581,7 +1606,7 @@ const A = {
   type(d){ S.ui.type = d.t; },
   open(d){ S.ui.open[d.id] = !S.ui.open[d.id]; },
   paper(){ S.ui.paper = !S.ui.paper; },
-  rptEd(){ if (!canManage()) return false; S.ui.rptEd = !S.ui.rptEd; if (!S.ui.rptEd){ save(); toast('보고서 수정 내용을 저장했습니다'); } },
+  rptEd(){ if (!canManage()) return false; S.ui.anc = rptAnchor(); S.ui.rptEd = !S.ui.rptEd; if (!S.ui.rptEd){ save(); toast('보고서 수정 내용을 저장했습니다'); } },
   rInc(d){ const e = rptE(d.w, d.id); e.inc = e.inc === false ? true : false; log((e.inc === false ? '보고서에서 뺌: ' : '보고서에 다시 넣음: ') + d.id); },
   rReset(d){ const e = rptE(d.w, d.id); delete e.title; delete e.text; delete e.type; delete e.base; toast('원래 내용으로 되돌렸습니다'); },
   print(){ window.print(); return false; },
@@ -1728,7 +1753,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.da
 document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.tg; if (k){ S.ui[k] = e.target.open; save(); } }, true);
 const msgBox = m => '<main class="wrap"><div class="sheet"><p style="padding:48px 16px;text-align:center">' + esc(m) + '</p></div></main>';
 /* 사번 로그인 화면 */
-const brandBar = '<header class="top"><div class="top-in"><div class="brand">본부의제 <em>보드</em><small>주간 본부미팅 아젠다 · v6</small></div></div></header>';
+const brandBar = '<header class="top"><div class="top-in"><div class="brand">본부의제 <em>보드</em><small>주간 본부미팅 아젠다 · v6.1</small></div></div></header>';
 function vLogin(err){
   return brandBar + `<main class="wrap"><div class="sheet login"><h2>로그인</h2><p class="lead">사번을 입력해 주세요. 이 브라우저가 기억해서 다음부터는 바로 열립니다.</p>
     <form id="loginForm"><input id="sabun" class="inp" inputmode="numeric" autocomplete="username" placeholder="사번 7자리" aria-label="사번" maxlength="12"><button class="btn submit" type="submit">들어가기</button></form>
