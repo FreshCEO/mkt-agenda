@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>본부의제 보드 v5</title>
+<title>본부의제 보드 v6</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /*__FONT__*/
@@ -358,6 +358,16 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 .oxd{font-weight:700;color:var(--text);white-space:nowrap}.oxn{font-weight:700;color:#a3352b;font-variant-numeric:tabular-nums}.oxn.all{color:#1f6b3a}
 .oxs{display:flex;flex-wrap:wrap;gap:4px 10px}.ox{white-space:nowrap;color:var(--text);font-weight:600}.ox b{display:inline-block;width:15px;font-weight:800}.ox.o b{color:#1f6b3a}.ox.x{color:var(--mute);font-weight:500}.ox.x b{color:#c0463c}
 .rpt>div{margin:0 auto;background:#fff;border:1px solid #cfd5de;border-radius:12px;padding:26px 28px 22px;box-shadow:0 2px 10px rgba(31,58,95,.08)}
+.rebar{position:sticky;top:84px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;padding:11px 14px;background:#fff7d6;border:2px solid #e0b400;border-radius:10px;font-size:13.5px}
+.rebar b{font-size:15px}.rebar .sp{flex:1}.rest{font-weight:700;color:#26804a;white-space:nowrap}.rest.saving{color:#8a6d00}.rest.fail{color:#b3261e}
+.rpt.editing{box-shadow:0 0 0 2px #e0b400}
+.re td{vertical-align:top;padding:10px 0;border-bottom:1px dashed #d5dae2}.re-no{width:26px;font-weight:700;color:#6b7480;padding-top:16px!important}
+.re-h{display:flex;gap:6px}.re-t{flex:1;font:inherit;font-size:14px;font-weight:700;padding:6px 8px;border:1px solid #b9c3d0;border-radius:6px;background:#fffef5}
+.re-ty{font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid #b9c3d0;border-radius:6px}
+.re-m{font-size:12px;color:#6b7480;margin:4px 0}.re-tag{display:inline-block;padding:0 7px;border-radius:8px;background:#e7effb;color:#1f5fbf;font-weight:700;font-size:11px}.re-tag.warn{background:#fdeee3;color:#b45309}
+.re-x{width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.6;padding:6px 8px;border:1px solid #b9c3d0;border-radius:6px;background:#fffef5;resize:vertical}
+.re-t:focus,.re-x:focus{outline:2px solid #e0b400;background:#fff}
+.re-b{display:flex;gap:6px;margin-top:6px}.re.off .re-t{text-decoration:line-through;opacity:.55}.re-offt{font-size:12.5px;color:#9a6b00;margin:4px 0}
 .rpt{background:#f4f5f7;border-radius:12px;padding:22px;box-shadow:0 0 0 1px var(--line2);overflow-x:auto;margin-top:12px}
 .ph{position:relative;text-align:left;border:0;border-radius:18px;padding:14px 16px 12px;background:var(--ivory);box-shadow:0 0 0 1.5px rgba(176,140,60,.38),0 8px 16px -8px rgba(120,84,20,.35);display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center}
 .ph .no{grid-row:1 / span 2;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-family:var(--fh);font-weight:700;font-size:18px;background:var(--raise);color:var(--brown);padding-top:3px}
@@ -706,8 +716,9 @@ const myTeam = () => { try{ return localStorage.getItem(MYTEAM) || ''; }catch(e)
 const setMyTeam = n => { try{ localStorage.setItem(MYTEAM, n); }catch(e){} };
 const stampNow = () => { const d = new Date(), p = n => String(n).padStart(2,'0'); return p(d.getHours()) + ':' + p(d.getMinutes()); };
 /* 저장 표시: 화면 위쪽 띠(.sync-slot) 안에 둔다. 띠가 그려지기 전(불러오는 중)에는 화면 아래에 띄운다 */
+function rptStTxt(){ if (!R.on) return '✓ 이 브라우저에 저장됨'; return {saving:'⟳ 저장 중…', saved:'✓ 저장됨' + (R.at ? ' ' + esc(R.at) : ''), fail:'⚠ 저장 못 함, 위쪽 \'다시 저장\'을 눌러 주세요', load:'불러오는 중…'}[R.state] || '✓ 저장됨'; }
 function srvState(st){
-  R.state = st; if (!R.on) return;
+  R.state = st; { const rs = document.getElementById('rptSt'); if (rs){ rs.innerHTML = rptStTxt(); rs.className = 'rest ' + st; } } if (!R.on) return;
   const t = {load:'구글 시트에서 불러오는 중…', saving:'저장 중…', saved:R.at ? '저장됨 ' + R.at : '구글 시트 연결됨', fail:'저장 못 함: ' + R.err, boot:'불러오지 못함: ' + R.err}[st] || '';
   const html = esc(t) + (st === 'fail' ? ' <button data-sy="retry">다시 저장</button>' : st === 'boot' ? ' <button data-sy="reload">다시 열기</button>' : '') + (R.role ? ' <span>' + (R.role === 'admin' ? '관리' : '팀장 입력') + '</span>' : '');
   const slot = document.querySelector('.sync-slot'), old = document.getElementById('sync');
@@ -872,7 +883,7 @@ function vTop(){
   const isPh = PH.some(p => p.id === S.tab), tabs = [['now','이번 주'], ['history','히스토리']];
   if (canManage()) tabs.push(['settings','설정']);
   return `<header class="top"><div class="top-in">
-    <div class="brand">본부의제 <em>보드</em><small>${esc(unitName())} 주간 본부미팅 아젠다 · v5</small></div>
+    <div class="brand">본부의제 <em>보드</em><small>${esc(unitName())} 주간 본부미팅 아젠다 · v6</small></div>
     <nav class="tabs" role="tablist" aria-label="메뉴">${tabs.map(([k,n]) => `<button class="tab" role="tab" aria-selected="${k === 'now' ? isPh : S.tab === k}" data-act="${k === 'now' ? 'now' : 'tab'}" data-k="${k}">${n}</button>`).join('')}</nav>
     <div class="who"><span>보는 사람</span>
       <select data-ch="role" aria-label="보는 사람" ${R.role === 'input' ? 'disabled' : ''}>
@@ -1040,6 +1051,7 @@ function vPub(){
 }
 const mailHead = (c, i) => (i+1) + '. ' + c.name + (c.id === 'cvo' ? '' : ' (' + (c.id === 'hr' ? '본부 내 ' : '') + c.subs.join('/') + ')');
 function mailParts(it){
+  if (it.ed) return {head: it.title || '', rest: String(it.text || '').split('\n').filter(l => l.trim())};
   const full = it.text || '', long = full.length > 220, cut = S.set.mailSum && !it.sum && long;
   const src = S.set.mailSum ? (it.sum ? it.sum : (long ? excerpt(full) : full)) : (it.sumLabel ? it.sum + '\n' + full : full);
   const strip = l => l.replace(/^[\s*\-■•]+/, '').trim(), nz = s => s.replace(/\s/g, '');
@@ -1062,8 +1074,19 @@ function mailBody(it, pad){
   return ls.map(l => { const deep = l.match(/^\s*/)[0].length > min, x = l.trim().replace(/^[-*•■·]\s*/, '');
     return pad + (deep && !/^[-*•■·]/.test(l.trim()) ? '  ' + x : '- ' + x) + '\n'; }).join('');
 }
+/* 보고서 수정(사업부장·관리): S.edits[주차][안건] = {title, text, type, base, inc, memo}. 팀장 원문은 그대로 두고 보고서에만 반영 */
+const rptStrip = l => l.trim().replace(/^[-*•■·]\s*/, '');
+function rptOrig(o){ const p = mailParts(o); return {title: p.head, text: p.rest.filter(l => l.trim()).map(rptStrip).join('\n')}; }
+function rptItems(label){
+  const ed = S.edits[label] || {};
+  return itemsOf(label).map(o => { const e = ed[o.id]; if (!e || (e.title == null && e.text == null && !e.type)) return o;
+    const org = rptOrig(o), x = Object.assign({}, o);
+    if (e.type) x.type = e.type;
+    if (e.title != null || e.text != null){ Object.assign(x, {title: e.title != null ? e.title : org.title, text: e.text != null ? e.text : org.text, ed:true}); delete x.sum; delete x.sumLabel; delete x.cell; }
+    x.changed = true; x.moved = !!(e.base && e.base !== JSON.stringify(org)); return x; });
+}
 function mailText(label, fin){
-  const all = itemsOf(label), ms = missOf(label), ed = S.edits[label] || {}, w = S.weeks.find(x => x.label === label), meet = label === S.active.label ? S.active.meeting : (w || {}).meeting;
+  const all = rptItems(label), ms = missOf(label), ed = S.edits[label] || {}, w = S.weeks.find(x => x.label === label), meet = label === S.active.label ? S.active.meeting : (w || {}).meeting;
   const who = it => ' / ' + (team(it.team).head || it.team);
   /* 1차(금 14시): 회신 요청. 최종(월 08시): 회신을 반영한 본부미팅용 최종본 */
   let t = fin
@@ -1131,8 +1154,8 @@ function reportMail(label, fin){
     ${link ? `<div style="margin-top:10px">본부의제 보드: <a href="${esc(link)}" style="color:${RC.blue}">${esc(link)}</a></div>` : ''}
     <div style="margin:2px 0 14px;font-size:12.5px;color:${RC.sub}">아래 보고서는 메일 그대로 인쇄하시거나, 보드의 [보고서 보기]에서 A4로 출력하실 수 있습니다.</div></div>` + reportHtml(label, fin);
 }
-function reportHtml(label, fin){
-  const all = itemsOf(label), ed = S.edits[label] || {}, ms = missOf(label), act = label === S.active.label;
+function reportHtml(label, fin, edit){
+  const all = rptItems(label), ed = S.edits[label] || {}, ms = missOf(label), act = label === S.active.label;
   const w = S.weeks.find(x => x.label === label), meet = act ? S.active.meeting : (w || {}).meeting;
   const inc = all.filter(x => (ed[x.id] || {}).inc !== false), headOf = it => team(it.team).head || '';
   const key = inc.filter(x => TYPE_COLOR[x.type]), cnt = ty => inc.filter(x => x.type === ty).length;
@@ -1140,7 +1163,14 @@ function reportHtml(label, fin){
   const F = 'font-family:\'맑은 고딕\',\'Malgun Gothic\',\'나눔고딕\',sans-serif;';
   const badge = (t, c) => `<span style="display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:700;color:#fff;background:${c};vertical-align:1px">${esc(t)}</span>`;
   const lines = it => { const p = mailParts(it); return p.rest.filter(l => l.trim()).map(l => { const x = l.trim().replace(/^[-*•■·]\s*/, ''); const deep = /^\s{3,}/.test(l); return `<div style="padding-left:${deep ? 24 : 12}px;text-indent:-10px;color:#39414f;font-size:13px;line-height:1.6">${deep ? '' : '· '}${esc(x)}</div>`; }).join(''); };
-  const itemRow = (it, no) => `<tr style="page-break-inside:avoid;break-inside:avoid"><td style="padding:9px 0 9px 4px;vertical-align:top;width:26px;color:${RC.sub};font-weight:700;font-size:13px">${no}</td>
+  const edRow = (it, no) => { const e = ed[it.id] || {}, off = e.inc === false, org = rptOrig(it), w = esc(label), id = esc(it.id);
+    return `<tr class="re ${off ? 'off' : ''}"><td class="re-no">${no}</td><td class="re-c">
+      <div class="re-h"><input class="re-t" data-in="rT" data-w="${w}" data-id="${id}" value="${esc(org.title)}" aria-label="안건 제목" ${off ? 'disabled' : ''}>
+        <select class="re-ty" data-ch="rTy" data-w="${w}" data-id="${id}" aria-label="유형" ${off ? 'disabled' : ''}>${TYPES.map(t => `<option ${t === it.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="re-m">${esc(it.team)}${headOf(it) ? ' · ' + esc(headOf(it)) : ''}${it.changed ? ' <span class="re-tag">수정됨</span>' : ''}${it.moved ? ' <span class="re-tag warn">팀장님이 원문을 바꿨습니다</span>' : ''}</div>
+      ${off ? '<div class="re-offt">보고서에서 뺀 안건입니다. 인쇄·메일에 나오지 않습니다.</div>' : `<textarea class="re-x" data-in="rX" data-w="${w}" data-id="${id}" rows="${Math.max(2, org.text.split('\n').length + 1)}" aria-label="안건 내용, 한 줄이 한 항목">${esc(org.text)}</textarea>`}
+      <div class="re-b"><button class="btn sm ${off ? 'blue' : 'ghost'}" data-act="rInc" data-w="${w}" data-id="${id}">${off ? '다시 넣기' : '보고서에서 빼기'}</button>${it.changed ? `<button class="btn sm ghost" data-act="rReset" data-w="${w}" data-id="${id}">원래대로</button>` : ''}</div></td></tr>`; };
+  const itemRow = (it, no) => edit ? edRow(it, no) : `<tr style="page-break-inside:avoid;break-inside:avoid"><td style="padding:9px 0 9px 4px;vertical-align:top;width:26px;color:${RC.sub};font-weight:700;font-size:13px">${no}</td>
       <td style="padding:9px 6px 9px 0;vertical-align:top;border-bottom:1px solid ${RC.line}">
         <div style="font-size:14px;font-weight:700;color:${RC.ink}">${esc(mailParts(it).head)} ${TYPE_COLOR[it.type] ? badge(it.type, TYPE_COLOR[it.type]) : ''}${it.late ? ' ' + badge('마감 후 추가', '#6b5b2e') : ''}</div>
         <div style="font-size:12px;color:${RC.sub};margin:1px 0 3px">${esc(it.team)}${headOf(it) ? ' · ' + esc(headOf(it)) : ''}</div>
@@ -1176,7 +1206,7 @@ function reportHtml(label, fin){
       <div style="font-size:14px;font-weight:800;color:${RC.blue};margin-bottom:6px">지난주 본부장님 피드백 후속 ${fbs.length}건</div>
       ${fbs.map(f => `<div style="font-size:13px;line-height:1.7"><b>${esc(f.team)}</b> · ${esc(f.text)} <span style="color:${RC.sub}">(${esc(modeName(f.mode))}${S.active.subs[f.team] ? ', 제출됨' : ', 미제출'})</span></div>`).join('')}</div>`;
   S.cats.forEach(c => {
-    const list = ordered(label, c.id, inc.filter(x => x.cat === c.id)), col = RC[c.id] || RC.navy;
+    const list = ordered(label, c.id, (edit ? all : inc).filter(x => x.cat === c.id)), col = RC[c.id] || RC.navy;
     h += `<div style="page-break-after:avoid;break-after:avoid;margin-top:20px;border:1px solid ${RC.line};border-left:5px solid ${col};border-radius:8px;background:#fff;padding:9px 14px;font-size:15.5px;font-weight:800;color:${RC.ink}">${esc(c.mailName || c.name)}${c.id === 'cvo' ? '' : ' <span style="font-size:12px;font-weight:600;color:' + RC.sub + '">' + esc(c.subs.join(' / ')) + '</span>'}<span style="float:right;font-size:12px;color:${RC.sub};font-weight:600">${list.length}건</span></div>`;
     if (c.id === 'cvo'){
       const last = c.subs[c.subs.length - 1];
@@ -1222,8 +1252,9 @@ function vMtg(){
   const a = S.active, notes = (a.notes || []).filter(n => !isLead() || n.team === S.roleTeam), fixT = Object.keys(a.fix || {}), c = S.ui.cands || [], r = S.ui.trRes;
   let h = `<div class="row"><h2>2. 출력과 본부미팅</h2><span class="state ${a.printed ? 'ok' : 'late'}">${a.printed ? '출력 완료 ' + esc(a.printed) : '출력 전'}</span></div>
     <p class="lead">제출된 안건이 본부장님 보고용 보고서로 바로 정리됩니다. 금 ${stAt(3).h} 1차 완료 공유, 월 ${stAt(4).h} 최종 완료 공유 메일이 이 모양 그대로 나갑니다.</p>${vStrip(PH[1])}
-    <section class="blk" style="margin-top:6px"><div class="row"><h3>본부미팅 보고서</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span><span class="sp"></span><button class="btn pri" data-act="paper">인쇄 / PDF 저장</button>${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
-      <div class="rpt">${reportHtml(a.label, a.stage >= 4)}</div>
+    <section class="blk" style="margin-top:6px"><div class="row"><h3>본부미팅 보고서</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span><span class="sp"></span>${canManage() && !S.ui.rptEd ? '<button class="btn blue" data-act="rptEd">✏ 보고서 수정</button>' : ''}${S.ui.rptEd ? '' : '<button class="btn pri" data-act="paper">인쇄 / PDF 저장</button>'}${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
+      ${S.ui.rptEd && canManage() ? `<div class="rebar" role="region" aria-label="보고서 수정 중"><b>✏ 보고서 수정 중</b><span>제목·내용 칸을 눌러 바로 고치면 자동으로 저장됩니다. 한 줄이 한 항목입니다. 팀장님이 쓴 원문은 바뀌지 않습니다.</span><span class="sp"></span><span id="rptSt" class="rest">${rptStTxt()}</span><button class="btn pri" data-act="rptEd">수정 완료</button></div>` : ''}
+      <div class="rpt ${S.ui.rptEd && canManage() ? 'editing' : ''}">${reportHtml(a.label, a.stage >= 4, S.ui.rptEd && canManage())}</div>
       <div class="note" style="margin-top:10px">최종 공유 뒤에 수정이 생긴 팀은 주인팀장과 소통한 뒤 해당 팀장이 직접 출력합니다.${fixT.length ? ' 최종 공유 뒤에 고친 팀: ' + esc(fixT.join(', ')) : ''}</div></section>
     <section class="blk"><div class="row"><h3>${esc(a.label)}차 본부미팅 결과</h3><span class="small mute">다음 주차가 열리면 히스토리에서 해당 팀 칸 오른쪽에 들어갑니다</span></div>`;
   if (canManage()) h += `<div class="card form" style="margin-top:10px">
@@ -1550,6 +1581,9 @@ const A = {
   type(d){ S.ui.type = d.t; },
   open(d){ S.ui.open[d.id] = !S.ui.open[d.id]; },
   paper(){ S.ui.paper = !S.ui.paper; },
+  rptEd(){ if (!canManage()) return false; S.ui.rptEd = !S.ui.rptEd; if (!S.ui.rptEd){ save(); toast('보고서 수정 내용을 저장했습니다'); } },
+  rInc(d){ const e = rptE(d.w, d.id); e.inc = e.inc === false ? true : false; log((e.inc === false ? '보고서에서 뺌: ' : '보고서에 다시 넣음: ') + d.id); },
+  rReset(d){ const e = rptE(d.w, d.id); delete e.title; delete e.text; delete e.type; delete e.base; toast('원래 내용으로 되돌렸습니다'); },
   print(){ window.print(); return false; },
   mv(d){ const key = d.w + '|' + d.c, its = itemsOf(d.w).filter(i => i.cat === d.c), full = ordered(d.w, d.c, its).map(i => i.id);
     const vis = full.filter(id => !S.ui.hd || team(its.find(x => x.id === id).team).head === S.ui.hd), i = vis.indexOf(d.id), j = i + (+d.d);
@@ -1660,16 +1694,23 @@ document.addEventListener('change', e => {
   else if (d.ch === 'noteTeam'){ const n = (S.active.notes || []).find(x => x.id === d.id); if (n) n.team = el.value; }
   else if (d.ch === 'mset'){ S.set[d.k] = el.checked; if (S.md){ delete S.md.rep1; delete S.md.final; } }
   else if (d.ch === 'head'){ S.teams[+d.i].head = el.value; S.teams[+d.i].guess = false; }
+  else if (d.ch === 'rTy'){ rptE(d.w, d.id).type = el.value; }
   else if (d.ch === 'inc'){ ((S.edits[d.w] = S.edits[d.w] || {})[d.id] = S.edits[d.w][d.id] || {}).inc = el.checked; }
   else if (d.ch === 'none'){ (S.active.none[d.t] = S.active.none[d.t] || {})[d.c] = el.checked; }
   else if (d.in === 'sub' || d.in === 'type'){ const it = S.active.items.find(i => i.id === d.id); if (it){ it[d.in] = el.value; touch(it, el); } save(); return; }
   else return;
   render();
 });
+const rptE = (w, id) => ((S.edits[w] = S.edits[w] || {})[id] = S.edits[w][id] || {});
 function touch(it, el){ if (!it.carried) return; it.carried = false; const box = el.closest('.draft'), c = box && box.querySelector('.carried'); if (c) c.remove(); }
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset; if (!d.in) return;
-  if (d.in === 'memo'){ ((S.edits[d.w] = S.edits[d.w] || {})[d.id] = S.edits[d.w][d.id] || {}).memo = el.value; }
+  if (d.in === 'rT' || d.in === 'rX'){ const e = rptE(d.w, d.id), o = itemsOf(d.w).find(x => x.id === d.id); if (!o) return;
+    if (e.title == null && e.text == null){ const org = rptOrig(o); e.title = org.title; e.text = org.text; e.base = JSON.stringify(org); }
+    if (d.in === 'rT') e.title = el.value; else e.text = el.value.replace(/\r/g, '');
+    const m = el.closest('.re-c'), t = m && m.querySelector('.re-m'); if (t && !t.querySelector('.re-tag')) t.insertAdjacentHTML('beforeend', ' <span class="re-tag">수정됨</span>');
+    if (d.in === 'rX'){ el.rows = Math.max(2, el.value.split('\n').length + 1); } }
+  else if (d.in === 'memo'){ ((S.edits[d.w] = S.edits[d.w] || {})[d.id] = S.edits[d.w][d.id] || {}).memo = el.value; }
   else if (d.in === 'fbAct'){ S.active.fbAct[d.id] = el.value; }
   else if (d.in === 'tr'){ S.ui.tr = el.value; }
   else if (d.in === 'q'){ S.ui.q = el.value; return; }
@@ -1687,7 +1728,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.da
 document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.tg; if (k){ S.ui[k] = e.target.open; save(); } }, true);
 const msgBox = m => '<main class="wrap"><div class="sheet"><p style="padding:48px 16px;text-align:center">' + esc(m) + '</p></div></main>';
 /* 사번 로그인 화면 */
-const brandBar = '<header class="top"><div class="top-in"><div class="brand">본부의제 <em>보드</em><small>주간 본부미팅 아젠다 · v5</small></div></div></header>';
+const brandBar = '<header class="top"><div class="top-in"><div class="brand">본부의제 <em>보드</em><small>주간 본부미팅 아젠다 · v6</small></div></div></header>';
 function vLogin(err){
   return brandBar + `<main class="wrap"><div class="sheet login"><h2>로그인</h2><p class="lead">사번을 입력해 주세요. 이 브라우저가 기억해서 다음부터는 바로 열립니다.</p>
     <form id="loginForm"><input id="sabun" class="inp" inputmode="numeric" autocomplete="username" placeholder="사번 7자리" aria-label="사번" maxlength="12"><button class="btn submit" type="submit">들어가기</button></form>
