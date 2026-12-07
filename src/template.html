@@ -581,6 +581,7 @@ function save(){ try{ localStorage.setItem(R.on ? LS + '-srv' : LS, JSON.stringi
  * 저장 단위: core(공통) 와 team:<팀>(이번 주 그 팀의 안건, 없음 체크, 제출 상태). 팀장 입력 키는 team 조각만 저장한다.
  */
 const CONN = 'hq-agenda-conn';
+const DEFAULT_S = 'AKfycbzBOgxHaPUOJ8aEBDchDLVbtd_QCZd-2JGQebTk-J_omZCEYn9DymPkxvtdWoZkBeUUFg'; /* 본부 서버(웹 앱 배포 ID). 들어가려면 사번이 있어야 한다 */
 /* md(주인팀장이 고친 메일 초안)는 발송기가 읽어야 하므로 서버에 함께 저장한다 */
 const LOCAL = ['tab','ui','view','role','roleTeam','inTeam','mail','log'];
 const TEAM_F = ['none','subs','late','fix'];
@@ -588,11 +589,13 @@ const R = {on:false, ready:false, url:'', key:'', role:'', ver:{}, last:{}, logs
 (function(){
   try{
     const clear = () => history.replaceState(null, '', location.pathname + location.search);
-    const h = new URLSearchParams(location.hash.slice(1));
+    const hash0 = location.hash, h = new URLSearchParams(location.hash.slice(1));
     /* 메일 링크: #s=웹앱ID (사번은 화면에서 입력). 예전 형식 #k=키&s=ID 도 받는다(발송기 등) */
     if (location.hash === '#off'){ localStorage.removeItem(CONN); clear(); }
     else if (h.get('s')){ const old = JSON.parse(localStorage.getItem(CONN) || 'null') || {}; const k = h.get('k') || (old.s === h.get('s') ? old.k : ''); localStorage.setItem(CONN, JSON.stringify({k, s:h.get('s')})); clear(); }
-    const c = JSON.parse(localStorage.getItem(CONN) || 'null');
+    let c = JSON.parse(localStorage.getItem(CONN) || 'null');
+    /* 웹에서 기본 주소만 열어도 본부 서버로 연결해 사번 로그인을 띄운다 (#demo, #off, 내 PC 파일은 예시 화면) */
+    if (!(c && c.s) && location.protocol !== 'file:' && hash0 !== '#demo' && hash0 !== '#off') { c = {k:(c && c.k) || '', s:DEFAULT_S}; localStorage.setItem(CONN, JSON.stringify(c)); }
     if (c && /^[\w-]+$/.test(c.s || '')){ R.on = true; R.key = c.k || ''; R.url = 'https://script.google.com/macros/s/' + c.s + '/exec'; }
     /* 연결 정보가 없으면: 내 PC 파일로 연 화면과 #demo만 예시 데이터, 웹에서 그냥 연 주소는 안내만 */
     R.noConn = !R.on && location.protocol !== 'file:' && location.hash !== '#demo';
