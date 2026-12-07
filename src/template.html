@@ -532,6 +532,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const dt = s => new Date(s + 'T00:00:00');
 const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 const addDays = (s, n) => { const d = dt(s); d.setDate(d.getDate() + n); return iso(d); };
+/* 그 주 월요일. 본부미팅이 하루 이틀 미뤄져도 입력 마감·메일 시각·다음 주차는 월요일 기준으로 둔다 */
+const monOf = s => addDays(s, -((dt(s).getDay() + 6) % 7));
 const fmt = s => { if (!s) return ''; const d = dt(s); return (d.getMonth()+1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')'; };
 const weekLabel = m => { const d = dt(m); return (d.getMonth()+1) + '월 ' + Math.ceil(d.getDate()/7) + '주'; };
 const uid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
@@ -720,7 +722,7 @@ const stT = i => DEF_T[i] ? DOW[(((1 + stAt(i).o) % 7) + 7) % 7] + ' ' + stAt(i)
 const stName = i => stT(i) + ' ' + STAGES[i].n;
 const stKey = i => stAt(i).o * 1440 + (+stAt(i).h.slice(0,2)) * 60 + (+stAt(i).h.slice(3,5));
 const dlT = () => stAt(1).h;
-const today = () => S.set.clock === 'real' ? iso(nowD()) : addDays(S.active.meeting, stAt(S.active.stage).o);
+const today = () => S.set.clock === 'real' ? iso(nowD()) : addDays(monOf(S.active.meeting), stAt(S.active.stage).o);
 const cat = id => S.cats.find(c => c.id === id);
 const team = n => S.teams.find(t => t.name === n) || {name:n, head:''};
 const isLead = () => S.role === 'lead';
@@ -731,7 +733,7 @@ const orgOf = h => (S.set.org || []).find(o => o.head === h) || {head:h, div:'',
 const chkOf = n => orgOf(team(n).head).chk || ownerName();
 const checkers = () => [...new Set(S.teams.map(t => chkOf(t.name)).filter(Boolean))];
 const scopeTeams = who => S.teams.map(t => t.name).filter(n => !who || chkOf(n) === who);
-const deadline = () => addDays(S.active.meeting, stAt(1).o);
+const deadline = () => addDays(monOf(S.active.meeting), stAt(1).o);
 function log(msg){ const e = {at:S.active.label + ' ' + stT(S.active.stage), ts:stamp(), msg}; S.log.unshift(e); if (S.log.length > 300) S.log.length = 300; if (R.on) R.logs.push({msg:e.at + ': ' + msg, e}); }
 let toastT;
 function toast(m){ let el = document.querySelector('.toast'); if (!el){ el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); } el.textContent = m; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
@@ -845,10 +847,11 @@ function isNew(it, label){
 
 /* ---------- 실제 시계 따라가기 ---------- */
 function realStage(meeting){
-  const M = dt(meeting), at = (off, h) => { const d = new Date(M); d.setDate(d.getDate() + off); d.setHours(h, 0, 0, 0); return d; };
+  const M = dt(monOf(meeting)), at = (off, h) => { const d = new Date(M); d.setDate(d.getDate() + off); d.setHours(h, 0, 0, 0); return d; };
   const T = STAGES.map((_, i) => { const x = stAt(i), d = at(x.o, +x.h.slice(0,2)); d.setMinutes(+x.h.slice(3,5) || 0); return d; }), now = nowD();
   let s = 0; T.forEach((x,i) => { if (now >= x) s = i; });
-  return {s, next: now >= at(1,9)};
+  const after = dt(meeting); after.setDate(after.getDate() + 1); after.setHours(9, 0, 0, 0);
+  return {s, next: now >= at(1,9) && now >= after};
 }
 function tick(){
   if (S.set.clock !== 'real') return false;
@@ -1497,7 +1500,7 @@ function rollover(){
   const fb = {}; (a.notes || []).forEach(x => { const tx = (x.text || '').trim(); if (tx && names.includes(x.team)) (fb[x.team] = fb[x.team] || []).push(tx); });
   S.weeks.unshift({label:a.label, meeting:a.meeting, teams:names, cells, status, items, app:true, fb, fbDemo:(a.notes || []).some(x => x.demo)});
   S.ui.tr = ''; S.ui.trName = ''; S.ui.trRes = null; S.ui.cands = [];
-  S.active = newWeek(addDays(a.meeting, 7));
+  S.active = newWeek(addDays(monOf(a.meeting), 7));
   const n = prefill(S.active, S.weeks[0]); syncFb();
   S.view = S.active.label; S.ui.hw = S.weeks[0].label; S.mail = null; S.md = {}; S.tab = 'in'; S.ui.type = ''; S.ui.hd = '';
   log('새 주차 열림. 지난 주는 히스토리로 보관(본부미팅 요약 ' + Object.values(fb).reduce((s, x) => s + x.length, 0) + '건 포함), 지난 주 안건 ' + n + '건을 입력 칸에 넣음');

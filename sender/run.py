@@ -55,7 +55,7 @@ def save_ledger(L): LEDGER.write_text(json.dumps(L, ensure_ascii=False, indent=1
 PICK = """(now) => {
   const a = S.active, out = [];
   MQ.forEach(q => {   // 매주 자동 메일 5통: 화 취합 요청, 목·금 리마인드, 금 1차 공유, 월 최종 공유
-    const at = addDays(a.meeting, q.o) + 'T' + q.h + ':00';
+    const at = addDays(monOf(a.meeting), q.o) + 'T' + q.h + ':00';
     const done = (S.sent || []).some(x => x.week === a.label && x.type === q.id && /자동 발송/.test(x.how || ''));
     S.ui.chk = '';
     const m = mailOf(q.id);
