@@ -61,6 +61,16 @@ async def main():
         await pg.click('[data-act=add][data-c=kpi]'); await w(); await pg.click('[data-act=submit]'); await w(); e1 = await pg.locator('.err').last.inner_text()
         ck('09 제목이 비었거나 분류를 비워 두면 제출을 막고 알려 줌', '안건을 쓰거나 없음' in e1 or '제목이 빈' in e1, e1)
         await pg.locator('.draft [data-act=del]').click(); await w()
+        # 09-1 맨 위 '이번 주 전체 없음': 써 둔 안건이 있으면 지울지 묻고, 모든 분류를 없음으로 한 뒤 바로 제출 가능
+        await ev("(() => { window.__a0 = JSON.stringify(S.active); window.__t0 = S.inTeam; })()")
+        await pg.locator('.tb', has_text='가팀').click(); await w()
+        n0 = await pg.locator('.draft').count(); asked = []
+        pg.once('dialog', lambda d: (asked.append(d.message), asyncio.ensure_future(d.accept())))
+        await pg.check('[data-ch=noneAll]'); await w()
+        st = await ev("(() => { const n = S.inTeam; return [S.active.items.filter(i => i.team === n).length, S.cats.every(c => S.active.none[n][c.id])]; })()")
+        await pg.locator('[data-act=submit]').first.click(); await w(); ok = '제출 완료' in await pg.locator('.state').first.inner_text()
+        ck('09-1 맨 위 이번 주 전체 없음: 안건을 지울지 묻고, 모든 분류 없음으로 바로 제출', n0 > 0 and len(asked) == 1 and st == [0, True] and ok and await pg.locator('.allnone.on').count() == 1 and await pg.locator('.in-cat [data-ch=none]:checked').count() == 4, [n0, asked, st, ok])
+        await ev("(() => { S.active = JSON.parse(window.__a0); S.inTeam = window.__t0; render(); })()"); await w()
 
         # ---- 금 10:00 마감: 출력과 본부미팅으로 넘어감, 사업부별 현황판 O/X ----
         await to(1); await w()

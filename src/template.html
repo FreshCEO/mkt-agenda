@@ -364,6 +364,8 @@ table.st{width:100%;border-collapse:collapse;font-size:14px}
 .rfab .btn{box-shadow:0 6px 18px rgba(0,0,0,.2);white-space:nowrap}
 @media (max-width:1180px){.rfab{top:auto;bottom:20px;flex-direction:row;transform:translateY(16px)}.rfab.on{transform:none}}
 @media print{.rfab{display:none!important}}
+.allnone{display:inline-flex;gap:7px;align-items:center;padding:8px 14px;border:1.5px solid var(--line2);border-radius:999px;background:#fff;font-size:14px;font-weight:800;color:#5a4a33;cursor:pointer;white-space:nowrap}
+.allnone.on{border-color:#2f7d4f;background:#eaf6ee;color:#1f6b3f}.allnone input{width:17px;height:17px;margin:0;cursor:pointer}
 .rebar b{font-size:15px}.rebar .sp{flex:1}.rest{font-weight:700;color:#26804a;white-space:nowrap}.rest.saving{color:#8a6d00}.rest.fail{color:#b3261e}
 .rpt.editing{box-shadow:0 0 0 2px #e0b400}
 .re td{vertical-align:top;padding:10px 0;border-bottom:1px dashed #d5dae2}.re-no{width:26px;font-weight:700;color:#6b7480;padding-top:16px!important}
@@ -1332,7 +1334,7 @@ function vInput(){
   let h = `<div class="row" style="margin-top:30px"><h3 style="font-size:20px">팀장 입력</h3>
     ${isLead() ? `<span class="pill on">${esc(name)}</span>` : `<select data-ch="inTeam" aria-label="팀 고르기">${S.teams.map(t => `<option value="${esc(t.name)}" ${t.name===name?'selected':''}>${esc(t.name)}${a.subs[t.name] ? ' (제출)' : ''}</option>`).join('')}</select>`}
     <span class="state ${sub ? (a.late[name] ? 'late' : 'ok') : 'no'}">${sub ? (a.late[name] ? '마감 후 제출 ' : '제출 완료 ') + esc(sub) : (locked() ? '미제출 확정' : '미제출')}</span>
-    <span class="sp"></span><button class="btn submit sm-top" data-act="submit" data-t="${esc(name)}">${sub ? '다시 제출' : '제출하기'}</button><span class="pill">마감 <b>${fmt(deadline())} ${dlT()}</b></span></div>
+    <span class="sp"></span><label class="allnone ${!mine.length && S.cats.every(c => (a.none[name] || {})[c.id]) ? 'on' : ''}"><input type="checkbox" data-ch="noneAll" data-t="${esc(name)}" ${!mine.length && S.cats.every(c => (a.none[name] || {})[c.id]) ? 'checked' : ''}> 이번 주 전체 없음</label><button class="btn submit sm-top" data-act="submit" data-t="${esc(name)}">${sub ? '다시 제출' : '제출하기'}</button><span class="pill">마감 <b>${fmt(deadline())} ${dlT()}</b></span></div>
     <p class="lead">지난 주(${esc(prev.label)})에 쓴 내용이 그대로 들어 있습니다. 바뀐 부분만 고치고 제출하세요. 해당 없는 분류는 없음에 체크합니다.${carriedN ? ' 아직 손대지 않은 안건이 ' + carriedN + '건 있습니다.' : ''}</p>`;
   if (lost) h += `<div class="lost"><b>${esc(lost.at)}에 다른 사람이 이 팀을 먼저 저장해서, 내가 쓰던 내용 대신 최신 내용이 들어왔습니다.</b> 내가 쓴 내용은 아래에 남겨 두었습니다. 필요한 부분을 복사해 넣으세요.
     <textarea readonly aria-label="내가 쓴 내용">${esc(lost.text)}</textarea><button class="btn sm" data-act="lostClose" data-t="${esc(name)}">확인, 닫기</button></div>`;
@@ -1722,6 +1724,14 @@ document.addEventListener('change', e => {
   else if (d.ch === 'rTy'){ rptE(d.w, d.id).type = el.value; }
   else if (d.ch === 'inc'){ ((S.edits[d.w] = S.edits[d.w] || {})[d.id] = S.edits[d.w][d.id] || {}).inc = el.checked; }
   else if (d.ch === 'none'){ (S.active.none[d.t] = S.active.none[d.t] || {})[d.c] = el.checked; }
+  else if (d.ch === 'noneAll'){   /* 모든 분류를 한 번에 '이번 주 없음'으로. 써 둔 안건이 있으면 지워도 되는지 먼저 묻는다 */
+    const a = S.active, n = d.t, mine = a.items.filter(i => i.team === n);
+    if (el.checked && mine.length && !confirm(n + '에 들어 있는 안건 ' + mine.length + '건을 지우고, 모든 분류를 이번 주 없음으로 할까요?')){ el.checked = false; return; }
+    if (el.checked) a.items = a.items.filter(i => i.team !== n);
+    a.none[n] = {}; S.cats.forEach(c => a.none[n][c.id] = el.checked);
+    log(n + ' 이번 주 전체 없음 ' + (el.checked ? '체크' : '해제'));
+    toast(el.checked ? '모든 분류를 이번 주 없음으로 했습니다. 제출하기를 눌러 주세요.' : '전체 없음을 풀었습니다');
+  }
   else if (d.in === 'sub' || d.in === 'type'){ const it = S.active.items.find(i => i.id === d.id); if (it){ it[d.in] = el.value; touch(it, el); } save(); return; }
   else return;
   render();
