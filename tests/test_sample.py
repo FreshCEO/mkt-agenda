@@ -42,7 +42,7 @@ async def main():
 
         # ---- 구조와 일정 ----
         ck('01 제목용 서체 적용', await ev("document.fonts.check('700 20px \"Gmarket Sans\"')"))
-        ck('02 v6.1 2단계: 안건 기입, 출력과 본부미팅', await pg.locator('.ph .nm').all_inner_texts() == ['안건 기입', '출력과 본부미팅'])
+        ck('02 v6.2 2단계: 안건 기입, 출력과 본부미팅', await pg.locator('.ph .nm').all_inner_texts() == ['안건 기입', '출력과 본부미팅'])
         tm = await pg.locator('.ph .tm').all_inner_texts()
         ck('03 단계별 시각과 담당: 금 10시 각 팀장, 월 8시 최종 공유', tm == ['금 10:00까지, 각 팀장', '월 08:00 최종 공유, 주인팀장'], tm)
         ck('04 처음에는 1단계가 열려 있고, 가운데 사업부별 제출 현황판(O 14 / X 4)', await pg.locator('.sheet h2').inner_text() == '1. 안건 기입' and '제출 14/18팀, 미제출 4팀' in await pg.locator('.ph').nth(0).inner_text() and '출력 전, 미팅 요약 0건' in await pg.locator('.ph').nth(1).inner_text() and await pg.locator('.oxb .ox.o').count() == 14 and await pg.locator('.oxb .ox.x').count() == 4 and '입력 마감 11/20(금) 10:00' in await pg.locator('.flow-h').inner_text())
