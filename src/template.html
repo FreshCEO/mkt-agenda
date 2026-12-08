@@ -181,6 +181,7 @@ input.inp,select.inp{min-width:0}
 .fbform{display:grid;gap:8px;margin-top:8px}
 .fbform .r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .fbform textarea{margin-top:0}
+.aiway{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1.5px solid #c9d8ee;border-radius:10px;padding:10px 12px;background:#f3f7fd}
 .filebox{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1.5px dashed var(--line2);border-radius:10px;padding:10px 12px;background:#fff;margin-top:6px}
 
 /* 입력 */
@@ -1266,15 +1267,16 @@ function vMtg(){
       <div class="note" style="margin-top:10px">최종 공유 뒤에 수정이 생긴 팀은 주인팀장과 소통한 뒤 해당 팀장이 직접 출력합니다.${fixT.length ? ' 최종 공유 뒤에 고친 팀: ' + esc(fixT.join(', ')) : ''}</div></section>
     <section class="blk"><div class="row"><h3>${esc(a.label)}차 본부미팅 결과</h3><span class="small mute">다음 주차가 열리면 히스토리에서 해당 팀 칸 오른쪽에 들어갑니다</span></div>`;
   if (canManage()) h += `<div class="card form" style="margin-top:10px">
-      <div class="filebox" style="margin-top:0"><button class="btn sm dark" data-act="pick">녹취록 파일 고르기</button><button class="btn sm" data-act="trSample">예시 녹취록으로 해보기</button><input type="file" id="trFile" accept=".txt,.md,.srt,.vtt,.csv,text/plain" hidden>
+      <div class="aiway"><b>① 깔끔하게 정리하려면</b> <button class="btn sm blue" data-act="aiPrompt">Claude 정리 요청문 복사</button><span class="small mute">claude.ai에 녹음 파일(또는 녹취록)과 함께 붙여넣고, 받은 결과를 아래 칸에 그대로 붙여넣으면 [팀] 단위로 바로 올라갑니다</span></div>
+      <div class="filebox" style="margin-top:8px"><b class="small" style="margin-right:4px">② 녹취록 그대로</b><button class="btn sm dark" data-act="pick">녹취록 파일 고르기</button><button class="btn sm" data-act="trSample">예시 녹취록으로 해보기</button><input type="file" id="trFile" accept=".txt,.md,.srt,.vtt,.csv,text/plain" hidden>
         <span class="small mute">${S.ui.trName ? '넣은 자료: ' + esc(S.ui.trName) + ' (' + (S.ui.tr || '').length.toLocaleString() + '자)' : 'txt, md, srt, vtt 파일을 고르거나 아래 칸에 붙여넣으면 팀별 문장을 뽑아 아래 요약에 올립니다'}</span></div>
       <label for="tr">녹취록 내용</label><textarea id="tr" style="min-height:110px" placeholder="파일을 고르거나 텍스트를 붙여넣습니다" data-in="tr">${esc(S.ui.tr || '')}</textarea>
-      <div class="row" style="margin-top:9px"><button class="btn" data-act="scan">지금 내용으로 다시 뽑기</button>${S.ui.tr ? '<button class="btn ghost" data-act="trClear">비우기</button>' : ''}<span class="small mute">팀, 안건 이름과 지시 표현이 함께 나온 문장을 규칙으로 찾습니다</span></div>
-      ${r ? `<div class="res">문장 ${r.sent}개를 읽어 ${r.added}건을 아래 요약에 올렸습니다.${r.dup ? ' 이미 있는 ' + r.dup + '건은 건너뛰었습니다.' : ''}</div>` : ''}
+      <div class="row" style="margin-top:9px"><button class="btn" data-act="scan">지금 내용으로 다시 뽑기</button>${S.ui.tr ? '<button class="btn ghost" data-act="trClear">비우기</button>' : ''}<span class="small mute">[팀] 형식의 Claude 정리본이면 그대로 올리고, 녹취록이면 팀, 안건 이름과 지시 표현이 함께 나온 문장을 찾습니다</span></div>
+      ${r ? `<div class="res">${r.ai ? 'Claude 정리본에서 ' + r.teams + '개 팀 ' + r.added + '건을 아래 요약에 올렸습니다.' : '문장 ' + r.sent + '개를 읽어 ' + r.added + '건을 아래 요약에 올렸습니다. 추임새는 뺐지만 말투는 녹취 그대로라, 깔끔하게 하려면 ①을 쓰세요.'}${r.dup ? ' 이미 있는 ' + r.dup + '건은 건너뛰었습니다.' : ''}${r.unk ? ' 팀 이름을 못 찾은 줄 ' + r.unk + '개는 넣지 않았습니다.' : ''}</div>` : ''}
       ${c.length ? `<div style="margin-top:14px"><b class="small">이름은 나왔지만 지시 표현이 없어 올리지 않은 문장 ${c.length}건</b>${c.map((x,i) => `<div class="draft"><div class="small mute" style="font-weight:700">${esc(x.team)}</div><div style="margin:4px 0 8px">${esc(x.text)}</div><button class="btn sm blue" data-act="candAdd" data-i="${i}">요약에 넣기</button> <button class="btn sm ghost" data-act="candDel" data-i="${i}">버리기</button></div>`).join('')}</div>` : ''}</div>`;
   h += `<div class="gh" style="margin-top:22px">요약정리 ${notes.length}건${canManage() ? `<button class="btn sm" data-act="noteAdd">줄 추가</button>` : ''}${notes.some(n => n.demo) ? '<span class="tag demo">예시 녹취록에서 뽑은 내용, 실제 발언 아님</span>' : ''}</div>
     ${notes.length ? notes.map(n => canManage() ? `<div class="nt"><select data-ch="noteTeam" data-id="${n.id}" aria-label="대상 팀">${S.teams.map(x => `<option ${x.name === n.team ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><textarea data-in="note" data-id="${n.id}" aria-label="${esc(n.team)} 요약 내용" placeholder="히스토리에 남길 내용">${esc(n.text)}</textarea><button class="btn sm ghost" data-act="noteDel" data-id="${n.id}">삭제</button></div>` : `<div class="nt ro"><b>${esc(n.team)}</b><div>${esc(n.text)}</div></div>`).join('') : `<div class="card mute">${isLead() ? '아직 ' + esc(S.roleTeam) + '에 남긴 내용이 없습니다.' : '아직 요약이 없습니다. 녹취록을 넣거나 줄 추가로 직접 적습니다.'}</div>`}
-    ${canManage() && notes.length ? `<div class="small mute" style="margin-top:6px">녹취에서 뽑은 문장 그대로입니다. 히스토리에 남길 표현으로 다듬어 두면 됩니다.</div>` : ''}</section>`;
+    ${canManage() && notes.length ? `<div class="small mute" style="margin-top:6px">${notes.every(n => n.ai) ? 'Claude 정리본에서 올린 내용입니다. 사실과 다른 부분만 고치면 됩니다.' : '녹취에서 뽑은 문장은 말투가 그대로라, 히스토리에 남길 표현으로 다듬어 두면 됩니다.'}</div>` : ''}</section>`;
   return h;
 }
 /* 녹취록에서 팀, 안건 이름과 지시 표현이 함께 나온 문장을 찾는다 (규칙 기반) */
@@ -1311,14 +1313,58 @@ function scanTr(text){
   const base = fbMeeting(), auto = [], rest = [];
   groups.forEach(g => {
     const tx = g.s.join(' '), act = AC.test(tx) || CK.test(tx) || TL.test(tx), kind = CK.test(tx) ? '확인 요청' : TL.test(tx) ? '전달' : '지시';
-    (act ? auto : rest).push({team:g.team, ref:g.ref, text:tx, kind:act ? kind : '전달', due:dueOf(tx, base), mode:!act || kind === '전달' ? '' : KP.test(tx) ? 'keep' : 'once'});
+    (act ? auto : rest).push({team:g.team, ref:g.ref, text:tidy(tx), kind:act ? kind : '전달', due:dueOf(tx, base), mode:!act || kind === '전달' ? '' : KP.test(tx) ? 'keep' : 'once'});
   });
   return {n, auto, rest};
 }
+/* 녹취 문장의 추임새와 같은 말 반복을 덜어 낸다 (말투는 그대로) */
+function tidy(s){
+  const F = /^(그러니까|그니까|근데|그런데|이제|뭐|좀|사실은|사실|약간|막|저기|어|음|아|그|있잖아|그러면|그래서|아니|진짜|되게|그렇게|요렇게|이렇게)[,.]?$/;
+  const w = String(s || '').split(/\s+/).filter(x => x && !F.test(x));
+  const o = []; w.forEach(x => { if (o[o.length - 1] !== x) o.push(x); });
+  return o.join(' ').replace(/\s+([,.?!])/g, '$1').trim();
+}
+/* claude.ai에 붙여넣을 정리 요청문 */
+function aiPromptText(){
+  const a = S.active, names = S.teams.map(t => t.name), it = a.items.filter(i => i.title).map(i => '- ' + i.team + ': ' + i.title);
+  return [a.label + '차 본부미팅 녹음(또는 아래 녹취록)을 듣고, 팀별 회의 결과를 정리해 주세요.', '',
+    '[정리 규칙]',
+    '- 팀 이름은 아래 목록에 있는 이름만 그대로 씁니다: ' + names.join(', '),
+    '- 팀마다 첫 줄에 [팀 이름]을 쓰고, 그 아래에 "- "로 시작하는 개조식 문장을 적습니다.',
+    '- 본부장님의 지시, 요청, 결정, 확인 사항을 중심으로 적고, 추임새, 잡담, 같은 말 반복은 뺍니다.',
+    '- 문장 끝은 "~요청", "~필요", "~예정", "~확인", "~함" 같은 보고서 말투로 짧게 씁니다.',
+    '- 기한이나 담당이 나오면 문장 끝 괄호에 적습니다. 예: (12/15까지, 김OO PM)',
+    '- 사람 이름, 숫자, 날짜는 들은 그대로 쓰고, 들리지 않거나 확실하지 않으면 지어내지 말고 [확인 필요]를 붙입니다.',
+    '- 이야기가 없었던 팀은 적지 않습니다.',
+    '- 표, 굵은 글씨, 인사말, 설명 문장 없이 결과만 출력합니다.', '',
+    '[출력 예시]', '[' + (names[0] || '팀') + ']', '- 12월 목표 대비 GAP 만회 방안을 거래처별로 정리해 다음 주 보고 요청', '- 신규 IIT 기획안 12월 중 보고 예정 확인', '',
+    '[이번 주 안건 참고]'].concat(it.length ? it : ['- (안건 없음)']).join('\n');
+}
+/* [팀] 머리줄과 - 문장으로 된 정리본이면 그대로 요약으로 바꾼다. 아니면 null */
+function parseAi(text){
+  const names = S.teams.map(t => t.name), find = k => { k = k.replace(/\s/g, ''); return names.find(n => n.replace(/\s/g, '') === k) || names.find(n => n.replace(/\s|팀$/g, '') === k.replace(/팀$/, '')); };
+  const out = []; let cur = null, heads = 0, unk = 0, skip = false;
+  String(text || '').split(/\r?\n/).forEach(l => {
+    const m = l.match(/^\s*(?:#+\s*)?[\[【]\s*([^\]】]{1,20}?)\s*[\]】]\s*(.*)$/);
+    if (m){ heads++; const t = find(m[1]); if (!t){ unk++; cur = null; skip = true; return; } cur = t; skip = false; if (m[2].trim()) out.push({team:t, text:m[2].trim().replace(/^[-•·*▪]\s*/, '')}); return; }
+    const s = l.trim().replace(/^([-•·*▪]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim();
+    if (!s || skip || !cur) return;
+    out.push({team:cur, text:s});
+  });
+  return heads && out.length ? {notes:out, unk, teams:new Set(out.map(x => x.team)).size} : null;
+}
 function autoFb(src){
   if (!(S.ui.tr || '').trim()){ S.ui.trRes = null; S.ui.cands = []; return -1; }
-  const a = S.active, res = scanTr(S.ui.tr); a.notes = a.notes || []; let added = 0, dup = 0;
+  const a = S.active; a.notes = a.notes || []; let added = 0, dup = 0;
   const has = c => a.notes.some(n => n.team === c.team && n.text === c.text);
+  const ai = parseAi(S.ui.tr);
+  if (ai){
+    ai.notes.forEach(c => { if (has(c)){ dup++; return; } a.notes.push({id:uid(), team:c.team, text:c.text, src, ai:true}); added++; });
+    S.ui.cands = []; S.ui.trRes = {ai:true, teams:ai.teams, added, dup, unk:ai.unk, src};
+    log('Claude 정리본 반영' + (src ? ' (' + src + ')' : '') + ': ' + ai.teams + '개 팀, 요약 ' + added + '건');
+    return added;
+  }
+  const res = scanTr(S.ui.tr);
   res.auto.forEach(c => { if (has(c)){ dup++; return; } a.notes.push({id:uid(), team:c.team, text:c.text, src, demo:src === '예시 녹취록'}); added++; });
   S.ui.cands = res.rest.filter(c => !has(c));
   S.ui.trRes = {sent:res.n, added, dup, src};
@@ -1651,6 +1697,7 @@ const A = {
   pick(){ document.getElementById('trFile').click(); return false; },
   scan(){ const n = autoFb(S.ui.trName || '직접 입력'); toast(n < 0 ? '녹취록 내용을 먼저 넣어 주세요' : n ? '요약 ' + n + '건을 올렸습니다' : '새로 올릴 문장을 찾지 못했습니다'); },
   trSample(){ S.ui.tr = SAMPLE; S.ui.trName = '예시 녹취록'; const n = autoFb('예시 녹취록'); toast('예시 녹취록에서 요약 ' + n + '건을 올렸습니다'); },
+  aiPrompt(){ copy(aiPromptText(), '요청문을 복사했습니다. claude.ai에 녹음 파일과 함께 붙여넣어 주세요'); },
   trClear(){ S.ui.tr = ''; S.ui.trName = ''; S.ui.cands = []; S.ui.trRes = null; S.ui.scanned = false; },
   candAdd(d){ const c = S.ui.cands[+d.i]; if (!c) return; (S.active.notes = S.active.notes || []).push({id:uid(), team:c.team, text:c.text}); S.ui.cands.splice(+d.i, 1); },
   candDel(d){ S.ui.cands.splice(+d.i, 1); },

@@ -162,8 +162,15 @@ async def main():
         cp = os.path.join(tmp, '메모장_ANSI.txt'); open(cp, 'wb').write('카팀은 예시 품목 11 확보안을 금요일까지 정리해 주세요.'.encode('cp949'))
         await pg.set_input_files('#trFile', cp); await w(500)
         ck('39 메모장 ANSI 파일도 깨지지 않고 반영', await ev("S.active.notes.filter(n => n.src === '메모장_ANSI.txt').map(n => n.team + '/' + n.text.slice(0, 9)).join()") == '카팀/카팀은 예시 품목')
+        await ev("window.__n0 = JSON.stringify(S.active.notes)")
+        await pg.locator('#tr').fill('[나팀]\n- 예시 품목 2 계약서 2건 공유 요청(12/15까지)\n- **확인 필요** 정리\n\n【라 팀】 예시 일정 확정 예정\n[없는팀]\n- 버려질 줄'); await w()
+        await pg.click('[data-act=scan]'); await w()
+        ai = await ev("S.active.notes.filter(n => n.ai).map(n => n.team + '/' + n.text).join('|')")
+        ck('39-1 Claude 정리본([팀] 형식)은 문장 그대로 팀별로 올라가고 모르는 팀 줄은 빠짐', ai == '나팀/예시 품목 2 계약서 2건 공유 요청(12/15까지)|나팀/확인 필요 정리|라팀/예시 일정 확정 예정' and '모르는' not in ai and '못 찾은 줄 1개' in await pg.locator('.res').inner_text(), ai)
+        ck('39-2 녹취 문장의 추임새 제거', await ev("tidy('그러니까 이제 메디컬이 메디컬이 진짜 제일 많을 것 같아.')") == '메디컬이 제일 많을 것 같아.' and '[정리 규칙]' in await ev("aiPromptText()") and'[가팀]' in await ev("aiPromptText()"))
+        await ev("S.active.notes = JSON.parse(window.__n0); render()"); await w()
         await pg.select_option('[data-ch=role]', 'lead'); await pg.select_option('[data-ch=roleTeam]', '가팀'); await w()
-        ck('40 팀장 화면 4단계: 본인 팀 요약만 읽기 전용, 한 장 보기와 인쇄는 가능', await pg.locator('.nt.ro').count() == 1 and '예시 품목 1 11월 목표 차이' in await pg.locator('.nt.ro').inner_text() and await pg.locator('#tr').count() == 0 and await pg.locator('#rptHd [data-act=paper]').count() == 1 and await pg.locator('[data-act=printed]').count() == 0)
+        ck('40팀장 화면 4단계: 본인 팀 요약만 읽기 전용, 한 장 보기와 인쇄는 가능', await pg.locator('.nt.ro').count() == 1 and '예시 품목 1 11월 목표 차이' in await pg.locator('.nt.ro').inner_text() and await pg.locator('#tr').count() == 0 and await pg.locator('#rptHd [data-act=paper]').count() == 1 and await pg.locator('[data-act=printed]').count() == 0)
         await pg.select_option('[data-ch=role]', 'head'); await w()
 
         # ---- 다음 주차, 히스토리 ----
