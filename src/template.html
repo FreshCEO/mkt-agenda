@@ -79,6 +79,8 @@ textarea{width:100%;resize:vertical;min-height:66px;line-height:1.55}
 .btn:hover{border-color:#b09a62}
 .btn.pri{background:var(--orange);color:#fff;border-color:var(--orange);font-weight:700}
 .btn.pri:hover{background:#8f5412;border-color:#8f5412}
+.btn.nextwk{background:#c62828;color:#fff;border-color:#c62828;font-weight:800}
+.btn.nextwk:hover{background:#a51f1f;border-color:#a51f1f}
 .btn.blue{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
 .btn.dark{background:var(--pepper);color:#fffaeb;border-color:var(--pepper)}
 .btn.ghost{background:transparent}
@@ -1266,7 +1268,7 @@ function vMtg(){
   const a = S.active, notes = (a.notes || []).filter(n => !isLead() || n.team === S.roleTeam), fixT = Object.keys(a.fix || {}), c = S.ui.cands || [], r = S.ui.trRes;
   let h = `<div class="row"><h2>2. 출력과 본부미팅</h2><span class="state ${a.printed ? 'ok' : 'late'}">${a.printed ? '출력 완료 ' + esc(a.printed) : '출력 전'}</span></div>
     <p class="lead">제출된 안건이 본부장님 보고용 보고서로 바로 정리됩니다. 금 ${stAt(3).h} 1차 완료 공유, 월 ${stAt(4).h} 최종 완료 공유 메일이 이 모양 그대로 나갑니다.</p>${vStrip(PH[1])}
-    <section class="blk" style="margin-top:6px"><div class="row" id="rptHd"><h3>본부미팅 보고서</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span><span class="sp"></span>${canManage() && !S.ui.rptEd ? '<button class="btn blue" data-act="rptEd">✏ 보고서 수정</button>' : ''}${S.ui.rptEd ? '' : '<button class="btn pri" data-act="paper">인쇄 / PDF 저장</button>'}${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button>` : ''}</div>
+    <section class="blk" style="margin-top:6px"><div class="row" id="rptHd"><h3>본부미팅 보고서</h3><span class="small mute">주인팀장 ${esc(ownerName())}</span><span class="sp"></span>${canManage() && !S.ui.rptEd ? '<button class="btn blue" data-act="rptEd">✏ 보고서 수정</button>' : ''}${S.ui.rptEd ? '' : '<button class="btn pri" data-act="paper">인쇄 / PDF 저장</button>'}${canManage() ? `<button class="btn tog" aria-pressed="${!!a.printed}" data-act="printed">${a.printed ? '출력 완료 (' + esc(a.printed) + ')' : '출력 완료로 표시'}</button><button class="btn nextwk" data-act="nextWeek" title="지금 주차를 마치고 다음 주차를 엽니다">다음 주차 진행 ▶</button>` : ''}</div>
       ${S.ui.rptEd && canManage() ? `<div class="rebar" role="region" aria-label="보고서 수정 중"><b>✏ 보고서 수정 중</b><span>제목·내용 칸을 눌러 바로 고치면 자동으로 저장됩니다. 한 줄이 한 항목입니다. 팀장님이 쓴 원문은 바뀌지 않습니다.</span><span class="sp"></span><span id="rptSt" class="rest">${rptStTxt()}</span><button class="btn pri" data-act="rptEd">수정 완료</button></div>` : ''}
       <div class="rpt ${S.ui.rptEd && canManage() ? 'editing' : ''}">${reportHtml(a.label, a.stage >= 4, S.ui.rptEd && canManage(), true)}</div>
       ${S.ui.rptEd ? '' : `<div class="rfab" id="rptFab" role="group" aria-label="보고서 버튼(스크롤을 따라옴)">${canManage() ? '<button class="btn blue" data-act="rptEd" tabindex="-1">✏ 보고서 수정</button>' : ''}<button class="btn pri" data-act="paper" tabindex="-1">인쇄 / PDF 저장</button></div>`}
@@ -1282,7 +1284,8 @@ function vMtg(){
       ${c.length ? `<div style="margin-top:14px"><b class="small">이름은 나왔지만 지시 표현이 없어 올리지 않은 문장 ${c.length}건</b>${c.map((x,i) => `<div class="draft"><div class="small mute" style="font-weight:700">${esc(x.team)}</div><div style="margin:4px 0 8px">${esc(x.text)}</div><button class="btn sm blue" data-act="candAdd" data-i="${i}">요약에 넣기</button> <button class="btn sm ghost" data-act="candDel" data-i="${i}">버리기</button></div>`).join('')}</div>` : ''}</div>`;
   h += `<div class="gh" style="margin-top:22px">요약정리 ${notes.length}건${canManage() ? `<button class="btn sm" data-act="noteAdd">줄 추가</button>` : ''}${notes.some(n => n.demo) ? '<span class="tag demo">예시 녹취록에서 뽑은 내용, 실제 발언 아님</span>' : ''}</div>
     ${notes.length ? notes.map(n => canManage() ? `<div class="nt"><select data-ch="noteTeam" data-id="${n.id}" aria-label="대상 팀">${S.teams.map(x => `<option ${x.name === n.team ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><textarea data-in="note" data-id="${n.id}" aria-label="${esc(n.team)} 요약 내용" placeholder="히스토리에 남길 내용">${esc(n.text)}</textarea><div class="nbtn">${n.ok ? `<span class="okpill" title="다음 주 이 팀의 안건 입력 화면에 보입니다">확정됨</span><button class="btn sm undo" data-act="noteOk" data-id="${n.id}" title="확정을 취소합니다">되돌리기</button>` : `<button class="btn sm blue" data-act="noteOk" data-id="${n.id}" title="누르면 다음 주 이 팀의 안건 입력 화면에 보입니다">확정</button><button class="btn sm ghost" data-act="noteDel" data-id="${n.id}">삭제</button>`}</div></div>` : `<div class="nt ro"><b>${esc(n.team)}${n.ok ? '<br><span class="small ok">확정</span>' : ''}</b><div>${esc(n.text)}</div></div>`).join('') : `<div class="card mute">${isLead() ? '아직 ' + esc(S.roleTeam) + '에 남긴 내용이 없습니다.' : '아직 요약이 없습니다. 녹취록을 넣거나 줄 추가로 직접 적습니다.'}</div>`}
-    ${canManage() && notes.length ? `<div class="small mute" style="margin-top:6px">${notes.every(n => n.ai) ? 'Claude 정리본에서 올린 내용입니다. 사실과 다른 부분만 고치면 됩니다.' : '녹취에서 뽑은 문장은 말투가 그대로라, 히스토리에 남길 표현으로 다듬어 두면 됩니다.'} <b>[확정]</b>을 누른 요약만 다음 주 해당 팀의 안건 입력 화면에 피드백으로 보입니다(확정 ${notes.filter(n => n.ok).length}/${notes.length}건, 되돌리기로 취소).</div>` : ''}</section>`;
+    ${canManage() && notes.length ? `<div class="small mute" style="margin-top:6px">${notes.every(n => n.ai) ? 'Claude 정리본에서 올린 내용입니다. 사실과 다른 부분만 고치면 됩니다.' : '녹취에서 뽑은 문장은 말투가 그대로라, 히스토리에 남길 표현으로 다듬어 두면 됩니다.'} <b>[확정]</b>을 누른 요약만 다음 주 해당 팀의 안건 입력 화면에 피드백으로 보입니다(확정 ${notes.filter(n => n.ok).length}/${notes.length}건, 되돌리기로 취소).</div>` : ''}
+    ${canManage() ? `<div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn nextwk" data-act="nextWeek" title="지금 주차를 마치고 다음 주차를 엽니다">다음 주차 진행 ▶</button></div>` : ''}</section>`;
   return h;
 }
 /* 녹취록에서 팀, 안건 이름과 지시 표현이 함께 나온 문장을 찾는다 (규칙 기반) */
@@ -1661,6 +1664,10 @@ const A = {
   prev(){ if (realBlock() || !canManage() || S.active.stage === 0) return false; const was = phOf(S.active.stage); S.active.stage--; follow(was); log('이전 시점으로 되돌림: ' + stName(S.active.stage)); toast(stName(S.active.stage) + ' 시점으로 되돌렸습니다'); },
   next(){ if (realBlock() || !canManage() || S.active.stage === LAST) return false; const was = phOf(S.active.stage); advance(S.active.stage + 1); follow(was); toast(stName(S.active.stage)); },
   rollover(){ rollover(); },
+  /* 수동 '다음 주차 진행': 실제 시계 자동 전환과 같은 일(남은 시점 넘기기 → 새 주차)을 확인 후 바로 한다 */
+  nextWeek(){ if (!canManage()) return false; const a = S.active, nx = weekLabel(addDays(monOf(a.meeting), 7)), ns = a.notes || [], k = ns.filter(n => n.ok).length;
+    if (!confirm(a.label + '를 마치고 ' + nx + '를 시작할까요?\n\n- ' + a.label + '는 히스토리로 보관됩니다.\n- 본부미팅 요약 확정 ' + k + '/' + ns.length + '건이 ' + nx + ' 해당 팀 입력 화면에 피드백으로 보입니다.\n- 지난 주 안건이 새 입력 칸에 그대로 들어갑니다.\n\n되돌릴 수 없습니다.')) return false;
+    if (a.stage < LAST) advance(LAST); log('다음 주차 진행 버튼으로 ' + a.label + ' 마감'); rollover(); },
   view(d){ S.view = d.w; S.ui.type = ''; },
   type(d){ S.ui.type = d.t; },
   open(d){ S.ui.open[d.id] = !S.ui.open[d.id]; },
