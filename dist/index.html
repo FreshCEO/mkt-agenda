@@ -481,6 +481,10 @@ details.dn > summary{cursor:pointer;font-family:var(--fh);font-size:15px;font-we
 .lastfb{border:1.5px solid var(--blue-line);background:var(--blue-bg);border-radius:11px;padding:11px 14px;margin:0 0 12px;font-size:14.5px;color:#2b3a52}
 .lastfb b{font-family:var(--fh);color:var(--blue)}
 .lastfb ul{margin:6px 0 0;padding-left:18px}
+.lastfb li{white-space:pre-line;margin-bottom:4px}
+.nt.ro>div{white-space:pre-line}
+.nt .nbtn{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.nt .ok{color:#1f7a45;font-weight:800}
 .orgrow{display:grid;grid-template-columns:70px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:8px}
 .orgrow span{font-size:14px;font-weight:700;color:var(--text)}
 @media (max-width:860px){
@@ -1277,8 +1281,8 @@ function vMtg(){
       ${r ? `<div class="res">${r.ai ? 'Claude 정리본에서 ' + r.teams + '개 팀 ' + r.added + '건을 아래 요약에 올렸습니다.' : '문장 ' + r.sent + '개를 읽어 ' + r.added + '건을 아래 요약에 올렸습니다. 추임새는 뺐지만 말투는 녹취 그대로라, 깔끔하게 하려면 ①을 쓰세요.'}${r.dup ? ' 이미 있는 ' + r.dup + '건은 건너뛰었습니다.' : ''}${r.unk ? ' 팀 이름을 못 찾은 줄 ' + r.unk + '개는 넣지 않았습니다.' : ''}</div>` : ''}
       ${c.length ? `<div style="margin-top:14px"><b class="small">이름은 나왔지만 지시 표현이 없어 올리지 않은 문장 ${c.length}건</b>${c.map((x,i) => `<div class="draft"><div class="small mute" style="font-weight:700">${esc(x.team)}</div><div style="margin:4px 0 8px">${esc(x.text)}</div><button class="btn sm blue" data-act="candAdd" data-i="${i}">요약에 넣기</button> <button class="btn sm ghost" data-act="candDel" data-i="${i}">버리기</button></div>`).join('')}</div>` : ''}</div>`;
   h += `<div class="gh" style="margin-top:22px">요약정리 ${notes.length}건${canManage() ? `<button class="btn sm" data-act="noteAdd">줄 추가</button>` : ''}${notes.some(n => n.demo) ? '<span class="tag demo">예시 녹취록에서 뽑은 내용, 실제 발언 아님</span>' : ''}</div>
-    ${notes.length ? notes.map(n => canManage() ? `<div class="nt"><select data-ch="noteTeam" data-id="${n.id}" aria-label="대상 팀">${S.teams.map(x => `<option ${x.name === n.team ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><textarea data-in="note" data-id="${n.id}" aria-label="${esc(n.team)} 요약 내용" placeholder="히스토리에 남길 내용">${esc(n.text)}</textarea><button class="btn sm ghost" data-act="noteDel" data-id="${n.id}">삭제</button></div>` : `<div class="nt ro"><b>${esc(n.team)}</b><div>${esc(n.text)}</div></div>`).join('') : `<div class="card mute">${isLead() ? '아직 ' + esc(S.roleTeam) + '에 남긴 내용이 없습니다.' : '아직 요약이 없습니다. 녹취록을 넣거나 줄 추가로 직접 적습니다.'}</div>`}
-    ${canManage() && notes.length ? `<div class="small mute" style="margin-top:6px">${notes.every(n => n.ai) ? 'Claude 정리본에서 올린 내용입니다. 사실과 다른 부분만 고치면 됩니다.' : '녹취에서 뽑은 문장은 말투가 그대로라, 히스토리에 남길 표현으로 다듬어 두면 됩니다.'}</div>` : ''}</section>`;
+    ${notes.length ? notes.map(n => canManage() ? `<div class="nt"><select data-ch="noteTeam" data-id="${n.id}" aria-label="대상 팀">${S.teams.map(x => `<option ${x.name === n.team ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><textarea data-in="note" data-id="${n.id}" aria-label="${esc(n.team)} 요약 내용" placeholder="히스토리에 남길 내용">${esc(n.text)}</textarea><div class="nbtn"><button class="btn sm ${n.ok ? 'submit' : 'blue'}" data-act="noteOk" data-id="${n.id}" title="${n.ok ? '다시 누르면 확정을 취소합니다' : '누르면 다음 주 이 팀의 안건 입력 화면에 보입니다'}">${n.ok ? '확정됨 · 다음 주 반영' : '확정'}</button><button class="btn sm ghost" data-act="noteDel" data-id="${n.id}">삭제</button></div></div>` : `<div class="nt ro"><b>${esc(n.team)}${n.ok ? '<br><span class="small ok">확정</span>' : ''}</b><div>${esc(n.text)}</div></div>`).join('') : `<div class="card mute">${isLead() ? '아직 ' + esc(S.roleTeam) + '에 남긴 내용이 없습니다.' : '아직 요약이 없습니다. 녹취록을 넣거나 줄 추가로 직접 적습니다.'}</div>`}
+    ${canManage() && notes.length ? `<div class="small mute" style="margin-top:6px">${notes.every(n => n.ai) ? 'Claude 정리본에서 올린 내용입니다. 사실과 다른 부분만 고치면 됩니다.' : '녹취에서 뽑은 문장은 말투가 그대로라, 히스토리에 남길 표현으로 다듬어 두면 됩니다.'} <b>[확정]</b>을 누른 요약만 다음 주 해당 팀의 안건 입력 화면에 피드백으로 보입니다(확정 ${notes.filter(n => n.ok).length}/${notes.length}건, 다시 누르면 취소).</div>` : ''}</section>`;
   return h;
 }
 /* 녹취록에서 팀, 안건 이름과 지시 표현이 함께 나온 문장을 찾는다 (규칙 기반) */
@@ -1386,8 +1390,8 @@ function vInput(){
     <p class="lead">지난 주(${esc(prev.label)})에 쓴 내용이 그대로 들어 있습니다. 바뀐 부분만 고치고 제출하세요. 해당 없는 분류는 없음에 체크합니다.${carriedN ? ' 아직 손대지 않은 안건이 ' + carriedN + '건 있습니다.' : ''}</p>`;
   if (lost) h += `<div class="lost"><b>${esc(lost.at)}에 다른 사람이 이 팀을 먼저 저장해서, 내가 쓰던 내용 대신 최신 내용이 들어왔습니다.</b> 내가 쓴 내용은 아래에 남겨 두었습니다. 필요한 부분을 복사해 넣으세요.
     <textarea readonly aria-label="내가 쓴 내용">${esc(lost.text)}</textarea><button class="btn sm" data-act="lostClose" data-t="${esc(name)}">확인, 닫기</button></div>`;
-  const lf = ((prev.fb || {})[name] || []);
-  if (lf.length) h += `<div class="lastfb"><b>지난 주(${esc(prev.label)}) 본부미팅 피드백</b>${prev.fbDemo ? ' <span class="tag demo">화면 확인용 예시</span>' : ''}<ul>${lf.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  const lf = prev.ok ? (prev.ok[name] || []) : ((prev.fb || {})[name] || []);
+  if (lf.length) h += `<div class="lastfb"><b>지난 주(${esc(prev.label)}) 본부미팅 ${prev.ok ? '확정 ' : ''}피드백</b> <span class="small mute">이번 주 안건 작성 때 참고해 주세요</span>${prev.fbDemo ? ' <span class="tag demo">화면 확인용 예시</span>' : ''}<ul>${lf.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   if (locked() && !sub) h += `<div class="note warn" style="margin-bottom:12px">마감이 지났습니다. 지금 제출하면 점검, 공지 화면에 마감 후 추가로 따로 표시됩니다.</div>`;
   S.cats.forEach(c => {
     const list = mine.filter(i => i.cat === c.id), none = !!(a.none[name] || {})[c.id];
@@ -1604,7 +1608,9 @@ function rollover(){
   const items = itemsOf(a.label).map(o => { const s = a.items.find(x => x.id === o.id) || {}; return Object.assign(o, {now:s.now || '', cause:s.cause || '', plan:s.plan || '', raw:s.detail || ''}); });
   /* 본부미팅 요약은 그 주차 히스토리의 팀별 피드백으로 들어간다 */
   const fb = {}; (a.notes || []).forEach(x => { const tx = (x.text || '').trim(); if (tx && names.includes(x.team)) (fb[x.team] = fb[x.team] || []).push(tx); });
-  S.weeks.unshift({label:a.label, meeting:a.meeting, teams:names, cells, status, items, app:true, fb, fbDemo:(a.notes || []).some(x => x.demo)});
+  /* [확정]을 누른 요약만 다음 주 팀장 입력 화면에 피드백으로 보인다 */
+  const ok = {}; (a.notes || []).forEach(x => { const tx = (x.text || '').trim(); if (x.ok && tx && names.includes(x.team)) (ok[x.team] = ok[x.team] || []).push(tx); });
+  S.weeks.unshift({label:a.label, meeting:a.meeting, teams:names, cells, status, items, app:true, fb, ok, fbDemo:(a.notes || []).some(x => x.demo)});
   S.ui.tr = ''; S.ui.trName = ''; S.ui.trRes = null; S.ui.cands = [];
   S.active = newWeek(addDays(monOf(a.meeting), 7));
   const n = prefill(S.active, S.weeks[0]); syncFb();
@@ -1637,6 +1643,9 @@ const A = {
   chk(d){ S.ui.chk = d.c; if (S.md){ delete S.md.rem1; delete S.md.rem2; } },
   printed(){ const a = S.active; if (a.printed){ a.printed = ''; log('출력 완료 표시 해제'); } else { a.printed = stamp(); log('본부미팅 자료 출력 완료로 표시'); toast('출력 완료로 표시했습니다'); } },
   noteAdd(){ (S.active.notes = S.active.notes || []).push({id:uid(), team:S.inTeam, text:''}); },
+  noteOk(d){ const n = (S.active.notes || []).find(x => x.id === d.id); if (!n) return false;
+    if (n.ok){ delete n.ok; log('본부미팅 요약 확정 취소: ' + n.team); toast(n.team + ' 확정을 취소했습니다'); }
+    else { n.ok = {at:new Date().toISOString(), by:whoAmI()}; log('본부미팅 요약 확정: ' + n.team); toast(n.team + ' 확정. 다음 주 이 팀의 안건 입력 화면에 보입니다'); } },
   noteDel(d){ S.active.notes = (S.active.notes || []).filter(x => x.id !== d.id); },
   logout(){ try{ const c = JSON.parse(localStorage.getItem(CONN) || '{}'); c.k = ''; localStorage.setItem(CONN, JSON.stringify(c)); localStorage.removeItem(LS + '-srv'); }catch(e){} location.reload(); return false; },
   reset(){ if (R.on) return false; try{ localStorage.removeItem(LS); }catch(e){} boot(); toast('처음 상태로 되돌렸습니다'); },
