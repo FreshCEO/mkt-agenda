@@ -863,6 +863,17 @@ const fbDue = () => addDays(fbMeeting(), 4);
 const fbTarget = f => f.date < S.active.meeting ? S.active.label : weekLabel(addDays(S.active.meeting, 7));
 const modeName = m => m === 'keep' ? '연속관리' : m === 'once' ? '다음주 재보고' : '';
 function fbAge(f){ return Math.max(1, Math.round((dt(S.active.meeting) - dt(f.date)) / 6048e5)); }
+/* 지난 주 [확정]한 본부미팅 요약 가운데 이 안건 이름이 들어간 줄만 골라 안건 위에 붙인다 */
+function okLines(team, title){
+  const p = S.weeks[0], src = ((p && p.ok) || {})[team] || [], t = (title || '').trim();
+  if (!t) return [];
+  const toks = [t].concat(t.split(/[\s(),·\/]+/).filter(w => w.length >= 2 && !/^(기타|관련|이슈|진행|보고|계획|현황)$/.test(w)).slice(0, 1));
+  return src.flatMap(x => x.split('\n')).map(l => l.trim()).filter(l => l && toks.some(k => l.includes(k)));
+}
+function okBox(team, title){
+  const ls = okLines(team, title); if (!ls.length) return '';
+  return `<div class="fbin okfb"><b>지난 주 본부미팅 확정 피드백</b> <span class="mute small">${esc(S.weeks[0].label)} · 이번 주 작성 때 참고</span><div class="fbtx">${ls.map(l => esc(l)).join('<br>')}</div></div>`;
+}
 function prevWeek(label){ if (label === S.active.label) return S.weeks[0]; const i = S.weeks.findIndex(w => w.label === label); return i >= 0 ? S.weeks[i+1] : null; }
 function isNew(it, label){
   const p = prevWeek(label); if (!p) return false;
@@ -1409,6 +1420,7 @@ function vInput(){
           <select data-in="type" data-id="${it.id}" aria-label="유형">${TYPES.map(s => `<option ${s===it.type?'selected':''}>${s}</option>`).join('')}</select>
           <button class="btn sm ghost" data-act="del" data-id="${it.id}">삭제</button></div>
         ${(it.fbs || []).map(id => S.fb.find(f => f.id === id)).filter(Boolean).map(f => `<div class="fbin"><b>본부장님 코멘트</b> <span class="mute small">${esc(fmt(f.date))} 본부미팅 · ${esc(modeName(f.mode) || '확인')}${f.due ? ' · ' + esc(fmt(f.due)) + '까지' : ''}</span>${f.demo ? ' <span class="tag demo">화면 확인용 예시</span>' : ''}<div class="fbtx">${esc(f.text)}</div><div class="fbnote">※ 이 안건에 조치 내용을 적어 제출하면 본부미팅 보고에 함께 들어갑니다.</div></div>`).join('')}
+        ${okBox(name, it.title)}
         ${it.carried ? `<div class="carried">지난 주(${esc(it.from || '')}) 내용 그대로입니다. 바뀐 부분을 고쳐 주세요.</div>` : ''}
         <textarea class="one" data-in="detail" data-id="${it.id}" aria-label="${esc(it.title || '안건')} 내용" placeholder="내용을 자유롭게 적습니다">${esc([compose(it), it.detail].filter(Boolean).join('\n'))}</textarea></div>`).join('')}
     </section>`;

@@ -202,6 +202,7 @@ async def main():
         await pg.locator('.tb', has_text='가팀').click(); await w()
         ck('43-1 확정하지 않은 요약(가팀)은 다음 주 입력 화면에 보이지 않음', await pg.locator('.lastfb').count() == 0)
         await pg.locator('.tb', has_text='나팀').click(); await w()
+        ck('43-2 확정 피드백 중 안건 이름이 들어간 줄은 그 안건 위에 파란 상자로', await ev("okLines('나팀', '예시 품목 2').length") == 1 and await ev("okLines('나팀', '없는 제목').length") == 0 and await pg.locator('.okfb').count() == await ev("S.active.items.filter(i => i.team === '나팀' && okLines('나팀', i.title).length).length"), await ev("S.active.items.filter(i => i.team === '나팀').map(i => i.title)"))
         await pg.click('.top .tab[data-k=history]'); await w()
         c1 = pg.locator('.ht', has=pg.locator('.ht-h b', has_text='가팀')).first
         ck('44 히스토리 11월 4주: 팀 칸 오른쪽에 본부미팅 피드백이 자동으로 들어감', await pg.locator('.wk button').first.inner_text() != '' and '11월 4주' in await pg.locator('.wk button.on').inner_text() and '예시 품목 1 11월 목표 차이 해소 계획을 일자별로 정리해 다음 주 보고' in await c1.locator('.ht-fb').inner_text() and '본부미팅 피드백' in await c1.locator('.ht-fb').inner_text())
