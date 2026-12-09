@@ -537,7 +537,9 @@ const MQ = [
   {id:'final', n:'최종 완료 공유', o:0,  h:'08:00', kind:'final',  ph:'mtg'}
 ];
 const mqOf = id => MQ.find(m => m.id === id);
-const mqT = m => DOW[(((1 + m.o) % 7) + 7) % 7] + ' ' + m.h;
+/* 그 주만 발송 시각을 바꿀 수 있다(active.atOv = {메일id: 'YYYY-MM-DDTHH:MM'}). 발송기도 같은 값을 쓴다 */
+const mqOv = m => ((typeof S !== 'undefined' && S && S.active && S.active.atOv) || {})[m.id] || '';
+const mqT = m => { const ov = mqOv(m); return ov ? fmt(ov.slice(0, 10)) + ' ' + ov.slice(11, 16) + '(이번 주 변경)' : DOW[(((1 + m.o) % 7) + 7) % 7] + ' ' + m.h; };
 const autoResv = () => Object.fromEntries(MQ.map(m => [m.id, '자동']));
 const MAILS = {open:'취합 요청', rem1:'리마인드 1차', rem2:'리마인드 2차', rep1:'1차 완료 공유', final:'최종 완료 공유', remind:'미제출 알람', report:'최종 공지'};
 /* 사업부 이름과 확인 담당은 사업부장 일정표의 표현을 따른 추정값. 설정에서 고친다 */
