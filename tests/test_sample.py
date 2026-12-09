@@ -170,10 +170,10 @@ async def main():
         ck('39-2 녹취 문장의 추임새 제거', await ev("tidy('그러니까 이제 메디컬이 메디컬이 진짜 제일 많을 것 같아.')") == '메디컬이 제일 많을 것 같아.' and '[정리 규칙]' in await ev("aiPromptText()") and'[가팀]' in await ev("aiPromptText()"))
         await ev("S.active.notes = JSON.parse(window.__n0); render()"); await w()
         await pg.locator('.nt [data-act=noteOk]').first.click(); await w()
-        on = await pg.locator('.nt [data-act=noteOk]').first.inner_text()
+        on = [await pg.locator('.nt').first.locator('.okpill').inner_text(), await pg.locator('.nt [data-act=noteOk]').first.inner_text()]
         await pg.locator('.nt [data-act=noteOk]').first.click(); await w()
         off = await pg.locator('.nt [data-act=noteOk]').first.inner_text()
-        ck('39-3 요약 [확정]은 누르면 확정됨, 다시 누르면 원래대로', on == '확정됨 · 다음 주 반영' and off == '확정' and not await ev("!!S.active.notes[0].ok"), [on, off])
+        ck('39-3 요약 [확정]을 누르면 확정됨과 되돌리기, 되돌리기를 누르면 원래대로', on == ['확정됨', '되돌리기'] and off == '확정' and await pg.locator('.nt .okpill').count() == 0 and not await ev("!!S.active.notes[0].ok"), [on, off])
         nb = await ev("S.active.notes.findIndex(n => n.team === '나팀')")
         await pg.locator('.nt [data-act=noteOk]').nth(nb).click(); await w()
         ck('39-4 확정 건수 안내', '확정 1/4건' in await pg.content())
