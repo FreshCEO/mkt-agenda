@@ -79,7 +79,7 @@ async def main():
         ck('11 현황판 X: 미제출 3팀(바팀, 타팀, 러팀)', [x[1:] for x in xs] == ['러팀', '바팀', '타팀'], xs)
         mr = await ev("mailOf('rem2')"); mo = await ev("mailOf('open')")
         ck('12 리마인드 2차: 미완료 부서 목록과 마감 시각, 본부미팅알람 명의', mr['subject'] == '[리마인드 2차] 11월 4주차 본부미팅 아젠다 취합 요청 건_11/20(금) 10:00' and mr['body'].startswith('팀장님 안녕하세요.' + chr(10) + '본부미팅알람입니다.') and '[미완료 부서] 3팀 / 전체 18팀' in mr['body'] and ' - 바팀 (센터 나 센터장)' in mr['body'] and mr['body'].rstrip().endswith('본부미팅알람 올림'), (mr['subject'], mr['body'][:200]))
-        ck('12-1 화요일 취합 요청: 팀장 전원, 본부장님 피드백 안내', mo['subject'] == '[요청] 11월 4주차 본부미팅 아젠다 취합 요청의 건_11/20(금) 10:00까지' and '본부장님 피드백이 입력 칸에 미리' in mo['body'] and mo['n'] == 18, mo['subject'])
+        ck('12-1 화요일 취합 요청: 팀장 전원, 본부장님 피드백 안내', mo['subject'] == '[요청] 11월 4주차 본부미팅 아젠다 취합 요청의 건_11/20(금) 10:00까지' and '본부장님 피드백도 함께 보이니' in mo['body'] and '10:00까지)' in mo['body'] and '사번으로 로그인' in mr['body'] and mo['n'] == 18, mo['subject'])
         r0 = await ev("Object.keys(S.active.resv || {}).sort().join(',')")
         await ev("(A.resv({i: 'rem2'}), render(), 1)"); await w()
         ck('14 자동 메일 5통은 새 주차에 자동 예약, 리마인드 2차만 이번 주 보류 가능', r0 == 'final,open,rem1,rem2,rep1' and await ev("Object.keys(S.active.resv).sort().join(',')") == 'final,open,rem1,rep1', r0)
