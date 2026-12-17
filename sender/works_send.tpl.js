@@ -31,7 +31,8 @@ const body = pw.frameLocator('iframe').first().locator('body');
 // M.sign: 웍스 서명 메뉴에서 그 이름의 서명으로 바꾼다 (개인 명함 대신). 편집기에서 지우면 보낼 때 다시 붙으므로 메뉴로 바꾼다
 let signSwitched = !M.sign;
 if (M.sign) {
-  await pw.getByRole('button', { name: '서명', exact: true }).click(); await wait(800);
+  // 웍스가 버튼 이름을 '서명 서명'으로 바꿔서(2026-12) 이름 대신 title로 찾는다
+  await pw.locator('button[title="서명"]').first().click(); await wait(800);
   await pw.getByRole('link', { name: M.sign, exact: true }).first().click(); await wait(1200);
   const st = await body.evaluate(b => { const s = b.querySelector('[data-workseditor=sign-content]'); return s ? s.textContent.replace(/\s+/g, ' ').trim() : ''; });
   signSwitched = st.includes(M.sign) && st.length < M.sign.length + 40;

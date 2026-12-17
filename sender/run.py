@@ -170,7 +170,7 @@ async def _main():
                     say('보내지 않음(주소 없음 또는 이름만 있음):', tag, bad[:5]); rc = 1
                     if LIVE and not A.dry: await note('자동 발송 멈춤: ' + c['name'] + ' 받는 사람에 메일 주소가 아닌 항목이 있습니다(' + ', '.join(bad[:3]) + '). 설정에서 주소를 확인해 주세요.')
                     continue
-                M = {'to': ', '.join(real_to), 'cc': ', '.join(real_cc), 'from': CONF['from'], 'subject': c['subject'], 'text': c['body'], 'html': c['html'], 'bold': '■', 'sign': '본부미팅알람'}
+                M = {'to': ', '.join(real_to), 'cc': ', '.join(real_cc), 'from': CONF['from'], 'subject': c['subject'], 'text': c['body'], 'html': c['html'], 'bold': '■', 'sign': '본부미팅알람'}  # 개인 명함 대신 '본부미팅알람' 서명(웍스에 '서명 없음'은 없음)
             else:
                 subject = '[시험] ' + c['subject']
                 text = '[시험 발송] 실제 받는 사람: ' + (c['to'] or '-') + ' / 참조: ' + (c['cc'] or '-') + '\n\n' + c['body']
